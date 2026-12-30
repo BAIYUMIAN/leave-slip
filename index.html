@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="format-detection" content="telephone=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="referrer" content="no-referrer">
+<title>虚拟假条生成器</title>
+<!-- 样式：WeUI 基础库 + 页面自建样式 -->
+<link rel="stylesheet" href="css/weui.css">
+<link rel="stylesheet" href="css/page.css">
+</head>
+<body class="page-body">
+<div id=detail-view class="detail-page page-on" style=height:892px;min-height:892px><div id=detail-header-view><div class="weui_navbar ">
+ <a class="weui_navbar_item weui_bar_item_on" id=btn-base>
+ 虚拟假条生成器
+ </a>
+ <a class="weui_navbar_item " id=btn-form>
+ 表单预览
+ </a>
+ <a class=weui_navbar_item id=btn-flow>
+ 查看流程
+ </a>
+</div>
+<div id=info-panel class="weui_panel weui_panel_access" style=margin-top:50px>
+ <div class=" weui_panel_bd" id=detail-card>
+ <a class="weui_media_box weui_media_appmsg">
+ <div class=weui_media_hd style=align-self:baseline>
+ <img src="assets/male.png" id=applicant-avatar class=list-item-img>
+ </div>
+ <div class=weui_media_bd>
+ <h4 class=weui_media_title id=title style=white-space:normal;font-weight:bold>本科生请假申请</h4>
+ <p class=weui_media_desc>
+ <span id=applicant-name style=color:#3FB0FB;text-decoration:underline></span>&nbsp;&nbsp;<span id=startTime></span>
+ </p>
+ <p class="weui_media_desc" data-f="no">编号:</p>
+ <p class="weui_media_desc" data-f="name">姓名:</p>
+ <p class="weui_media_desc" data-f="sid">学号:</p>
+ <p class="weui_media_desc" data-f="sex">性别:</p>
+ <p class="weui_media_desc" data-f="age">年龄:</p>
+ <p class="weui_media_desc" data-f="college">所在学院:</p>
+ <p class="weui_media_desc" data-f="klass">所在班级:</p>
+ <p class="weui_media_desc" data-f="phone">手机号码:</p>
+ <p class="weui_media_desc" data-f="sick">是否因病:</p>
+ <p class="weui_media_desc" data-f="symptom">主要症状:</p>
+ <p class="weui_media_desc" data-f="visited">是否就诊:</p>
+ <p class="weui_media_desc" data-f="hospital">就诊医院:</p>
+ <p class="weui_media_desc" data-f="diagnosis">诊断结果:</p>
+ <p class="weui_media_desc" data-f="start">请假开始时间:</p>
+ <p class="weui_media_desc" data-f="end">请假结束时间:</p>
+ <p class="weui_media_desc" data-f="days">请假时长:</p>
+ <p class="weui_media_desc" data-f="leave">是否离校:</p>
+ <p class="weui_media_desc" data-f="parentKnow">家长是否知情:</p>
+ <p class="weui_media_desc" data-f="parentPhone">家长联系方式:</p>
+ <p class="weui_media_desc" data-f="reason">请假事由:</p>
+ </div>
+ <div id=status-badge class=status-corner>已办结</div>
+ </a>
+ </div>
+ <a class=weui_panel_ft id=btn-show-detail>表单预览</a>
+ <a class=weui_panel_ft id=btn-show-code>二维码</a>
+ 
+
+</div></div><div id=detail-content-view style=padding-bottom:150px><div id=form-body><div id=form-view style=margin-bottom:70px><div id=form-view-inner style><div class=weui_cells_title>
+ <img src="assets/form-title-icon.png" class=form-title-icon>
+ 本科生请假申请
+</div>
+<div class="weui_cells weui_cells_form">
+ 
+<div class=form-block id=attach-section><div class="weui_cells_title">
+ 
+ 上传请假相关材料
+</div>
+<div id=attach-box style=display:block>
+ <div id=attach-list><div class="attach-cells weui_cells weui_cells_access" style=margin-bottom:10px;background-color:transparent;margin-top:0px><div class=file-list id=file-list><div class="weui_cell attach-item"><div class=weui_cell_hd style=padding-right:.35em>
+ 
+ 
+ <img class=att-thumb alt src='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="70"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%23bcd8ef"/><stop offset="1" stop-color="%23e9f3fb"/></linearGradient></defs><rect width="120" height="70" fill="url(%23g)"/><circle cx="91" cy="18" r="9" fill="%23f7e3a8"/><path d="M0 48 L33 26 L57 44 L77 32 L120 52 L120 70 L0 70 Z" fill="%237ba07e"/><path d="M0 56 L29 41 L69 61 L120 44 L120 70 L0 70 Z" fill="%235e8b64"/></svg>'>
+ 
+</div>
+<div class="weui_cell_bd weui_cell_primary" id=attach-open style=overflow:hidden>
+ <p style=padding:0px;margin:0px;word-break:break-all;white-space:normal>ABCDAFG_1234567890.jpg</p>
+ <p style=padding:0px;margin:0px;font-size:12px>100.00KB</p>
+</div>
+<div class=btn-more></div></div></div>
+</div></div>
+ </div>
+</div></div></div></div></div>
+<div id=reply-panel style=margin-top:1.17647059em><div><div class=weui_panel><div class=weui_panel_hd>
+ <img src="assets/male.png" class=reply-item-img>
+ <a id=reply-name class=user-name style=color:#3FB0FB;text-decoration:underline></a>
+ 
+ <span id=reply-role>【辅导员】</span>
+ 
+ 
+ 
+</div>
+<div class=weui_panel_bd>
+ <div class="weui_media_box weui_media_text" style="padding:5px 15px">
+ 
+ 
+ <p class="weui_media_desc reply-opinions" style=display:inherit></p>
+ 
+ <ul class=weui_media_info style=margin-top:0px>
+ <li class=weui_media_info_meta id=reply-status style=color:#999>
+ 
+ 
+ 已通过
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ </li>
+ <li class=weui_media_info_meta id=reply-time></li>
+ <li class=weui_media_info_meta id=reply-duration style=float:right;padding-right:0px>用时—</li>
+ </ul>
+ </div>
+</div>
+</div></div></div>
+<div id=read style=width:100%;max-height:100px;line-height:80px;background-color:#f7f7fa;position:fixed;bottom:48px>
+ 
+ <div style="display:block;flex:1;padding:5px 15px;max-height:100px;overflow:hidden"> </div>
+</div>
+</div>
+<!-- ===== View: 表单预览 ===== -->
+<div id="page-edit" class="view-pane" style="display:none">
+ <div class="pane-title">表单内容</div>
+ <p class="set-hint">表单正文，标星项为必填项</p>
+ <div class="set-card">
+ <div class="set-row"><label>编号</label><div class="ctl"><input data-bind="no" type="text" placeholder="大部分情况下为空"></div></div>
+ <div class="set-row"><label class="req">姓名</label><div class="ctl"><input data-bind="name" type="text"></div></div>
+ <div class="set-row"><label class="req">学号</label><div class="ctl"><input data-bind="sid" type="text"></div></div>
+ <div class="set-row"><label class="req">年龄</label><div class="ctl"><input data-bind="age" type="number" min="0" max="120"></div></div>
+ <div class="set-row"><label class="req">所在学院</label><div class="ctl"><input data-bind="college" type="text"></div></div>
+ <div class="set-row"><label class="req">所在班级</label><div class="ctl"><input data-bind="klass" type="text"></div></div>
+ <div class="set-row"><label class="req">手机号码</label><div class="ctl"><input data-bind="phone" type="tel"></div></div>
+ <div class="set-row"><label class="req">是否因病</label><div class="ctl"><select data-bind="sick"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
+ <div class="set-row"><label>主要症状</label><div class="ctl"><input data-bind="symptom" type="text"></div></div>
+ <div class="set-row"><label>是否就诊</label><div class="ctl"><select data-bind="visited"><option value="">（空）</option><option>是</option><option>否</option></select></div></div>
+ <div class="set-row"><label>就诊医院</label><div class="ctl"><input data-bind="hospital" type="text"></div></div>
+ <div class="set-row"><label>诊断结果</label><div class="ctl"><input data-bind="diagnosis" type="text"></div></div>
+ <div class="set-row"><label class="req">请假开始</label><div class="ctl"><input data-bind="start" type="datetime-local" step="60"></div></div>
+ <div class="set-row"><label class="req">请假结束</label><div class="ctl"><input data-bind="end" type="datetime-local" step="60"></div></div>
+ <div class="set-row"><label>请假时长</label><div class="ctl"><input data-bind="days" type="text" readonly></div></div>
+ <div class="set-row"><label class="req">请假类别</label><div class="ctl"><select data-bind="leaveType"><option value="">（未选择）</option><option>住宿假</option><option>见习假</option><option>事假</option><option>病假</option><option>公假</option><option>其他</option></select></div></div>
+ <div class="set-row"><label class="req">请假原因</label><div class="ctl"><input data-bind="cause" type="text"></div></div>
+ <div class="set-row"><label class="req">在校住宿</label><div class="ctl"><select data-bind="stayDorm"><option value="">（未选择）</option><option value="否">否，不在学校宿舍住宿</option><option value="是">是，在学校宿舍住宿</option></select></div></div>
+ <div class="set-row"><label class="req">前往地点</label><div class="ctl"><input data-bind="dest" type="text"></div></div>
+ <div class="set-row"><label>往返交通</label><div class="ctl"><input data-bind="traffic" type="text"></div></div>
+ <div class="set-row"><label class="req">是否离校</label><div class="ctl"><select data-bind="leave"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
+ <div class="set-row"><label class="req">家长是否知情</label><div class="ctl"><select data-bind="parentKnow"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
+ <div class="set-row"><label class="req">家长联系方式</label><div class="ctl"><input data-bind="parentPhone" type="tel"></div></div>
+ </div>
+ <div class="pane-title">请假事由</div>
+ <p class="set-hint" id="reason-hint">由上述字段自动生成</p>
+ <div class="att-preview">
+ <div class="preview-cap">以下为实际显示效果</div>
+ <div class="reason-card" id="reason-preview"></div>
+ </div>
+ <a class="set-upload" id="btn-free-reason">自由编辑</a>
+
+ <div class="pane-title">请假相关材料</div>
+ <p class="set-hint" id="up-hint">仅在本地预览，不会上传到任何服务器</p>
+ <div class="att-preview">
+ <div class="preview-cap" id="preview-cap">以下为实际显示效果</div>
+ <div class="attach-cells weui_cells weui_cells_access" id="attach-preview" style="margin:0;background:transparent"></div>
+ </div>
+ <label class="set-upload" for="file-input">＋ 选择图片</label>
+ <input id="file-input" type="file" accept="image/*" multiple style="display:none">
+ <a class="set-upload" id="btn-empty-mat" title="再次点击可恢复材料显示">材料留空</a>
+
+ <a class="set-action" id="btn-reset">清空全部内容</a>
+</div>
+
+<!-- ===== View: 查看流程 ===== -->
+<div id="page-flow" class="view-pane" style="display:none">
+ <div class="pane-title">申请人信息</div>
+ <p class="set-hint">表单正文，标星项为必填项</p>
+ <div class="set-card">
+ <div class="set-row"><label class="req">申请人姓名</label><div class="ctl"><input data-bind="name" type="text"></div></div>
+ <div class="set-row"><label class="req">申请人性别</label><div class="ctl"><input data-bind="sex" type="text" readonly></div></div>
+ <div class="set-row"><label class="req">提交时间</label><div class="ctl"><input data-bind="submitAt" type="datetime-local" step="60"></div></div>
+ <div class="set-row"><label class="req">请假开始</label><div class="ctl"><input data-bind="start" type="datetime-local" step="60"></div></div>
+ <div class="set-row"><label class="req">请假结束</label><div class="ctl"><input data-bind="end" type="datetime-local" step="60"></div></div>
+ <div class="set-row"><label>请假时长</label><div class="ctl"><input data-bind="days" type="text" readonly></div></div>
+ </div>
+ <div class="pane-title">审批人信息</div>
+ <p class="set-hint">表单正文，标星项为必填项</p>
+ <div class="set-card">
+ <div class="set-row"><label class="req">辅导员姓名</label><div class="ctl"><input data-bind="reviewer" type="text"></div></div>
+ <div class="set-row"><label class="req">辅导员性别</label><div class="ctl"><input data-bind="reviewerSex" type="text" readonly></div></div>
+ <div class="set-row"><label class="req">审批时间</label><div class="ctl"><input data-bind="approvedAt" type="datetime-local" step="60"></div></div>
+ <div class="set-row"><label>审批用时</label><div class="ctl"><input data-bind="used" type="text" readonly></div></div>
+ <div class="set-row"><label>审批结果</label><div class="ctl"><input data-bind="statusText" type="text" readonly></div></div>
+ <div class="set-row"><label>身份标签</label><div class="ctl"><input data-bind="role" type="text" readonly></div></div>
+ </div>
+ <div class="pane-title">免责声明</div>
+ <p class="set-hint">请务必阅读并遵守本声明，因违反本声明产生的一切后果作者概不负责</p>
+ <details class="disclaimer">
+ <summary>项目定性与使用边界</summary>
+ <div class="disclaimer-body">
+ <p class="d-title">一、项目性质</p>
+ <p>本页面是一份仿照高校学生请假审批系统界面制作的<strong>虚拟请假条生成器</strong>，仅供架空世界观设定、原创角色（OC）创作与个人学习演示使用。页面所还原的仅是「校园请假单」这一文本样式的书写面貌，不指向任何真实机构的业务流程。</p>
+ <p class="d-title">二、非官方声明</p>
+ <p>本页面与任何高校、教育行政部门、企业及其关联机构均无隶属、授权、代理或合作关系。页面中的校名、院系、班级、姓名、学号、联系方式等一切字段均为虚构占位，与真实个人或组织无关。</p>
+ <p class="d-title">三、数据处理</p>
+ <p>页面为纯静态本地演示，不接入任何机构系统接口，不上传、不存储、不传输任何数据。所填内容仅在当前浏览器中生成与显示；选择的本地图片仅用于预览，刷新或关闭页面即不再保留。「材料留空」与「清空全部内容」可用于清除本地痕迹。</p>
+ <p class="d-title">四、使用边界</p>
+ <p>本页面不得用于伪造、变造真实机构的证明文件，不得用于冒充身份、欺骗他人、规避管理或任何违法违规用途。使用者应自行承担其使用行为产生的一切后果。</p>
+ <p class="d-title">五、效力说明</p>
+ <p>页面内容不具备任何审批、签章或证明效力，页面展示或由此生成的文件均不属于任何机构的正式文书。作者不对内容的完整性、准确性与适用性作明示或默示担保。</p>
+ <p class="d-title">六、素材与权利</p>
+ <p>界面仅采用通用移动端排版风格与常规表单排布惯例，不包含任何真实机构的标识、徽标或专有素材。如相关权利人认为内容涉及其合法权益，可联系作者处理。</p>
+ <p class="d-note">继续使用即视为已阅读并同意上述说明。</p>
+ </div>
+ </details>
+</div>
+<div id=page-qr class="view-pane">
+ <div class="pane-title">导出图片</div>
+ <p class=set-hint>把「虚拟假条生成器」整页导出为一张图片，含顶部导航栏</p>
+ <div class=set-card>
+ <div class=set-row><label>图片格式</label><div class=ctl><div class=seg id=qr-fmt><button type=button class=on data-fmt=png>PNG</button><button type=button data-fmt=jpg>JPG</button></div></div></div>
+ <div class=set-row><label>设备屏幕</label><div class=ctl><div class=seg id=qr-dev><button type=button class=on data-w=390>手机 390</button><button type=button data-w=430>大屏 430</button><button type=button data-w=768>平板 768</button></div></div></div>
+ <div class=set-row><label>画面比例</label><div class=ctl><div class=seg id=qr-ratio><button type=button class=on data-r=0>跟随内容</button><button type=button data-r=2.1667>9:19.5</button><button type=button data-r=1.7778>9:16</button><button type=button data-r=1.3333>3:4</button><button type=button data-r=0.75>4:3</button></div></div></div>
+ <div class=set-row><label>超出时</label><div class=ctl><div class=seg id=qr-clip><button type=button class=on data-c=0>保留全部</button><button type=button data-c=1>截断到一屏</button></div></div></div>
+ <div class=set-row><label>清晰度</label><div class=ctl><div class=seg id=qr-scale><button type=button data-scale=1>1×</button><button type=button class=on data-scale=2>2×</button><button type=button data-scale=3>3×</button></div></div></div>
+ </div>
+ <div class="pane-title">预览</div>
+ <p class=set-hint id=qr-cap>PNG，宽 780 像素</p>
+ <div class=qr-preview id=qr-preview><div class=qr-empty>正在生成…</div></div>
+ <div class=qr-actions>
+ <button type=button class=btn-line id=qr-gen>重新生成</button>
+ <button type="button" class="btn-line primary" id=qr-save>保存图片</button>
+ </div>
+ <p class=set-hint>导出范围为「虚拟假条生成器」整页，不含底栏；内容不足一屏时按所选比例补底色</p>
+</div>
+
+</div>
+<script src="js/vendor/modern-screenshot.js"></script>
+<script src="js/assets-inline.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

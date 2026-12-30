@@ -1,0 +1,673 @@
+/*!
+ * 虚拟假条生成器 — app.js
+ * 本文件负责本页的交互逻辑，不改变「虚拟假条生成器」视图的布局：
+ *   1) 顶部三个标签页在 base / edit / flow 之间切换（浮层，可用 #edit、#flow 直达）
+ *   2) 编辑界面可修改表单全部字段，实时同步到正文
+ *   3) 请假时长按起止时间自动算；请假事由由「原因 / 类别 / 住宿 / 地点 / 交通」自动拼成，
+ *      编辑页以卡片预览，正文里就是这段话本身
+ *   4) 材料区支持选择本地图片：图片落进材料条目的图位（结构一致），
+ *      并在编辑页的“实际效果”卡片里实时镜像
+ *   5) 流程界面可设置申请人/辅导员信息，审批用时自动算
+ * 初始状态不含任何示例数据，除结构性文案（标题、状态）外一切为空。
+ */
+(function () {
+  'use strict';
+
+  /* ---------- 数据（初始全空） ---------- */
+  var DEFAULTS = {
+    no: '',
+    title: '本科生请假申请',
+    name: '', sid: '', sex: '男', age: '', college: '', klass: '', phone: '',
+    sick: '', symptom: '', visited: '', hospital: '', diagnosis: '',
+    start: '', end: '',
+    leaveType: '', cause: '', stayDorm: '', dest: '', traffic: '',
+    leave: '', parentKnow: '', parentPhone: '',
+    statusText: '已通过',
+    reviewer: '', reviewerSex: '男', role: '辅导员',
+    submitAt: '', approvedAt: ''
+  };
+
+  var LABELS = {
+    no: '编号', name: '姓名', sid: '学号', sex: '性别', age: '年龄',
+    college: '所在学院', klass: '所在班级', phone: '手机号码',
+    sick: '是否因病', symptom: '主要症状', visited: '是否就诊',
+    hospital: '就诊医院', diagnosis: '诊断结果',
+    start: '请假开始时间', end: '请假结束时间', days: '请假时长',
+    leave: '是否离校', parentKnow: '家长是否知情', parentPhone: '家长联系方式',
+    reason: '请假事由'
+  };
+
+  var state;
+
+  /* ---------- 小工具 ---------- */
+  function each(sel, fn) {
+    var nodes = document.querySelectorAll(sel);
+    for (var i = 0; i < nodes.length; i++) fn(nodes[i], i);
+  }
+  function setText(sel, text) {
+    var el = document.querySelector(sel);
+    if (el) el.textContent = text;
+  }
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fmtTime(v) {
+    if (!v) return '';
+    var s = String(v).replace('T', ' ');
+    return s.length > 16 ? s.slice(0, 16) : s;
+  }
+  function toDate(v) {
+    if (!v) return null;
+    var d = new Date(String(v).replace(' ', 'T'));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  /* 毫秒 → "30天" / "1天2小时" / "5小时" / "30分钟" */
+  function fmtDuration(ms) {
+    if (!(ms > 0)) return '';
+    var mins = Math.round(ms / 60000);
+    var d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
+    var out = '';
+    if (d) out += d + '天';
+    if (h) out += h + '小时';
+    if (m) out += m + '分钟';
+    return out;
+  }
+  function span(a, b) {
+    var x = toDate(a), y = toDate(b);
+    if (!x || !y || y <= x) return '';
+    return fmtDuration(y - x);
+  }
+  function leaveSpan() { return span(state.start, state.end); }
+  function usedSpan() { return span(state.submitAt, state.approvedAt); }
+  /* "2026-12-01T09:30" → "12月1日（周二）上午9:30" */
+  function cnTime(v) {
+    var d = toDate(v);
+    if (!d) return '';
+    var h = d.getHours(), m = d.getMinutes();
+    var ap, hh;
+    if (h === 0) { ap = '凌晨'; hh = 0; }
+    else if (h < 6) { ap = '凌晨'; hh = h; }
+    else if (h < 12) { ap = '上午'; hh = h; }
+    else if (h === 12) { ap = '中午'; hh = 12; }
+    else if (h < 18) { ap = '下午'; hh = h - 12; }
+    else { ap = '晚上'; hh = h - 12; }
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日（周' +
+      '日一二三四五六'.charAt(d.getDay()) + '）' + ap + hh + ':' + ('0' + m).slice(-2);
+  }
+
+  /* ---------- 请假事由：自动拼句 ---------- */
+  var PH = '＿＿';
+  function seg(v, html) {
+    if (v) return html ? esc(v) : v;
+    return html ? '<span class="ph">' + PH + '</span>' : PH;
+  }
+  function composeReason(html) {
+    var s = cnTime(state.start), e = cnTime(state.end), days = leaveSpan();
+    var stay = state.stayDorm === '是' ? '在学校宿舍住宿'
+      : state.stayDorm === '否' ? '不在学校宿舍住宿' : '';
+    return '老师您好，我因' + seg(state.cause, html) + '，申请' + seg(state.leaveType, html) + '。'
+      + '请假时间为' + seg(s, html) + '至' + seg(e, html) + '，共计' + seg(days, html) + '，'
+      + '期间' + seg(stay, html) + '，'
+      + '前往地点为' + seg(state.dest, html) + '。'
+      + '往返交通：' + seg(state.traffic, html) + '，' + seg(e, html) + '前返校，不影响课程安排。'
+      + '家长知情并同意。请老师批准。';
+  }
+
+  /* ---------- 渲染 ---------- */
+  function renderBase() {
+    each('[data-f]', function (p) {
+      var k = p.getAttribute('data-f');
+      var label = LABELS[k] || k;
+      var v;
+      if (k === 'reason') v = (freeMode && freeReason) ? freeReason : composeReason(false);
+      else if (k === 'days') v = leaveSpan();
+      else if (k === 'start' || k === 'end') v = fmtTime(state[k]);
+      else v = state[k];
+      v = (v == null ? '' : String(v));
+      p.textContent = v ? (label + ': ' + v) : (label + ':');
+    });
+    setText('#title', state.title);
+    setText('#applicant-name', state.name || '');
+    setText('#startTime', fmtTime(state.submitAt));
+    setText('#reply-name', state.reviewer || '');
+    setText('#reply-role', state.role ? '【' + state.role + '】' : '');
+    setText('#reply-status', state.statusText || '');
+    setText('#reply-time', fmtTime(state.approvedAt));
+    setText('#reply-duration', '用时' + (usedSpan() || '—'));
+    renderReasonCard();
+    renderDerived();
+    syncConditionalReq();
+  }
+
+  /* ---------- 请假事由：自动生成 / 自由编辑 ---------- */
+  var freeMode = false;
+  var freeReason = '';
+  var freeBtn = document.getElementById('btn-free-reason');
+  var FREE_REQ = ['leaveType', 'cause', 'stayDorm', 'dest', 'traffic'];
+
+  function renderReasonCard() {
+    var card = document.getElementById('reason-preview');
+    if (card) {
+      if (freeMode) {
+        card.setAttribute('contenteditable', 'true');
+        if (!card.getAttribute('data-filled')) {
+          card.innerHTML = freeReason ? esc(freeReason) : composeReason(true);
+          card.setAttribute('data-filled', '1');
+        }
+      } else {
+        card.removeAttribute('contenteditable');
+        card.removeAttribute('data-filled');
+        card.innerHTML = composeReason(true);
+      }
+    }
+    var hint = document.getElementById('reason-hint');
+    if (hint) hint.textContent = freeMode ? '由上述字段自动生成，也可自由编辑' : '由上述字段自动生成';
+    if (freeBtn) {
+      freeBtn.classList.toggle('on', freeMode);
+      freeBtn.textContent = freeMode ? '自动生成' : '自由编辑';
+    }
+    /* 自由编辑时，只服务于自动拼句的字段不再必填 */
+    FREE_REQ.forEach(function (k) {
+      var el = document.querySelector('#page-edit [data-bind="' + k + '"]');
+      if (!el || !el.closest) return;
+      var row = el.closest('.set-row');
+      var label = row ? row.querySelector('label') : null;
+      if (!label) return;
+      if (freeMode) label.classList.remove('req');
+      else if (k !== 'traffic') label.classList.add('req');
+    });
+  }
+  if (freeBtn) {
+    freeBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      freeMode = !freeMode;
+      if (!freeMode) freeReason = '';
+      renderReasonCard();
+      renderBase();
+    });
+  }
+  (function bindReasonEditing() {
+    var card = document.getElementById('reason-preview');
+    if (!card) return;
+    card.addEventListener('input', function () {
+      if (!freeMode) return;
+      freeReason = card.innerText.replace(/\u00a0/g, ' ').trim();
+      each('[data-f="reason"]', function (p) {
+        p.textContent = freeReason ? ('请假事由: ' + freeReason) : '请假事由:';
+      });
+    });
+  })();
+  /* 是否因病=是 时，症状/就诊/医院/诊断才标必填 */
+  var COND_REQ = ['symptom', 'visited', 'hospital', 'diagnosis'];
+  function syncConditionalReq() {
+    var on = state.sick === '是';
+    COND_REQ.forEach(function (k) {
+      var el = document.querySelector('#page-edit [data-bind="' + k + '"]');
+      if (!el) return;
+      var row = el.closest ? el.closest('.set-row') : null;
+      var label = row ? row.querySelector('label') : null;
+      if (label) {
+        if (on) label.classList.add('req');
+        else label.classList.remove('req');
+      }
+    });
+  }
+  function renderDerived() {
+    var d = leaveSpan(), u = usedSpan();
+    each('[data-bind="days"]', function (el) { el.value = d; });
+    each('[data-bind="used"]', function (el) { el.value = u || '—'; });
+  }
+  function fillInputs() {
+    each('[data-bind]', function (el) {
+      var k = el.getAttribute('data-bind');
+      if (k === 'days' || k === 'used') return;
+      el.value = state[k] == null ? '' : state[k];
+    });
+    renderDerived();
+  }
+
+  /* ---------- 字段输入绑定 ---------- */
+  function onInput(el) {
+    var k = el.getAttribute('data-bind');
+    if (k === 'days' || k === 'used') return;
+    state[k] = el.value;
+    /* 选“住宿假”时，默认不在宿舍住宿，省一步 */
+    if (k === 'leaveType' && el.value === '住宿假' && !state.stayDorm) {
+      state.stayDorm = '否';
+      each('[data-bind="stayDorm"]', function (o) { o.value = '否'; });
+    }
+    each('[data-bind="' + k + '"]', function (other) {
+      if (other !== el) other.value = el.value;
+    });
+    renderBase();
+  }
+  each('[data-bind]', function (el) {
+    if (el.hasAttribute('readonly')) return;
+    el.addEventListener('input', function () { onInput(el); });
+    el.addEventListener('change', function () { onInput(el); });
+  });
+
+  /* ---------- 视图切换 ---------- */
+  var BASE_NODES = '#info-panel,#detail-content-view,#read';
+  var TAB_BTN = { base: '#btn-base', edit: '#btn-form', flow: '#btn-flow' };
+  var TAB_OF = { 'btn-base': 'base', 'btn-form': 'edit', 'btn-flow': 'flow' };
+  var HASH = { base: '#base', edit: '#edit', flow: '#flow', qr: '#qr' };
+  var PANES = { edit: 1, flow: 1, qr: 1 };
+
+  function show(view) {
+    if (!PANES[view]) view = 'base';
+    var isBase = view === 'base';
+    each(BASE_NODES, function (el) { el.style.display = isBase ? '' : 'none'; });
+    each('.view-pane', function (el) {
+      el.style.display = (el.id === 'page-' + view) ? 'block' : 'none';
+    });
+    each('#btn-base,#btn-form,#btn-flow', function (el) { el.classList.remove('weui_bar_item_on'); });
+    var btn = TAB_BTN[view] ? document.querySelector(TAB_BTN[view]) : null;
+    if (btn) btn.classList.add('weui_bar_item_on');
+    if (!isBase) {
+      var pane = document.getElementById('page-' + view);
+      if (pane) pane.scrollTop = 0;
+    }
+  }
+  function currentView() {
+    var h = (location.hash || '').replace('#', '');
+    return PANES[h] ? h : 'base';
+  }
+  function go(view) {
+    var target = HASH[view] || HASH.base;
+    if (location.hash === target) show(view);
+    else location.hash = target;
+  }
+
+  each('#btn-base,#btn-form,#btn-flow', function (el) {
+    el.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      go(TAB_OF[el.id] || 'base');
+    });
+  });
+  window.addEventListener('hashchange', function () {
+    var v = currentView();
+    show(v);
+    if (v === 'qr') genPreview();
+  });
+
+  var btnDetail = document.getElementById('btn-show-detail');
+  if (btnDetail) {
+    btnDetail.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      go('edit');
+    });
+  }
+
+  /* ---------- 材料：本地图片 + 实际效果镜像 ---------- */
+  var uploads = [];                    /* [{name, size, url}] */
+  var materialEmpty = false;           /* 勾了「材料留空」：正文里不显示任何材料条目 */
+  var emptyBtn = document.getElementById('btn-empty-mat');
+  var baseList = document.getElementById('file-list');
+  var previewList = document.getElementById('attach-preview');
+  var defaultItem = baseList ? baseList.querySelector('.attach-item') : null;
+  var defaultItemHTML = '';
+
+  if (defaultItem) {
+    defaultItemHTML = defaultItem.outerHTML
+      .replace(/\sid="[^"]*"/g, '')
+      .replace(/\sid=[^\s>]+/g, '');
+  }
+
+  function fmtSize(bytes) {
+    if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + 'MB';
+    return (bytes / 1024).toFixed(2) + 'KB';
+  }
+  /* 材料条目结构：图位（height:28px/max-width:60px 由样式表决定）+ 文件名 + 大小 + ⋮ */
+  function itemHTML(a) {
+    return '<div class="weui_cell attach-item" data-upload="1">' +
+      '<div class="weui_cell_hd" style="padding-right:.35em"><img class="att-thumb" alt src="' + a.url + '"></div>' +
+      '<div class="weui_cell_bd weui_cell_primary" style="overflow:hidden">' +
+      '<p style="padding:0px;margin:0px;word-break:break-all;white-space:normal">' + esc(a.name) + '</p>' +
+      '<p style="padding:0px;margin:0px;font-size:12px">' + a.size + '</p>' +
+      '</div><div class="btn-more" title="移除"></div></div>';
+  }
+  function bindRemove(node, idx) {
+    var btn = node.querySelector('.btn-more');
+    if (!btn) return;
+    btn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      uploads.splice(idx, 1);
+      renderAttachments();
+    });
+  }
+  function renderAttachments() {
+    /* 材料留空：「上传请假相关材料」整个板块在虚拟假条生成器里不显示 */
+    var attachSection = document.getElementById('attach-section');
+    if (attachSection) attachSection.style.display = materialEmpty ? 'none' : '';
+    if (baseList) {
+      each('#file-list [data-upload]', function (el) { el.parentNode.removeChild(el); });
+      var shown = !materialEmpty;
+      if (defaultItem) {
+        defaultItem.style.display = (shown && !uploads.length) ? '' : 'none';
+      }
+      if (shown) {
+        uploads.forEach(function (a, i) {
+          var box = document.createElement('div');
+          box.innerHTML = itemHTML(a);
+          var node = box.firstChild;
+          node.setAttribute('data-upload', String(i));
+          bindRemove(node, i);
+          baseList.appendChild(node);
+        });
+      }
+    }
+    if (previewList) {
+      if (materialEmpty) {
+        previewList.innerHTML = '<div class="att-empty">当前无材料显示</div>';
+      } else {
+        previewList.innerHTML =
+          (uploads.length ? '' : defaultItemHTML) + uploads.map(itemHTML).join('');
+        each('#attach-preview [data-upload]', function (el) {
+          bindRemove(el, parseInt(el.getAttribute('data-upload'), 10));
+        });
+      }
+    }
+    if (emptyBtn) {
+      emptyBtn.classList.toggle('on', materialEmpty);
+      emptyBtn.textContent = materialEmpty ? '显示示例' : '材料留空';
+      emptyBtn.title = materialEmpty ? '点击让材料板块回到表单里' : '将材料板块从表单中隐藏';
+    }
+  }
+
+  function flash(msg) {
+    var hint = document.getElementById('up-hint');
+    if (!hint) return;
+    if (!hint.getAttribute('data-origin')) hint.setAttribute('data-origin', hint.textContent);
+    hint.textContent = msg;
+    hint.style.color = '#d72222';
+    clearTimeout(flash.timer);
+    flash.timer = setTimeout(function () {
+      hint.textContent = hint.getAttribute('data-origin');
+      hint.style.color = '';
+    }, 2600);
+  }
+
+  /* 「材料留空」：切换后正文里只保留板块标题，不显示任何材料条目 */
+  if (emptyBtn) {
+    emptyBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      materialEmpty = !materialEmpty;
+      renderAttachments();
+    });
+  }
+
+  var picker = document.getElementById('file-input');
+  if (picker) {
+    picker.addEventListener('change', function () {
+      materialEmpty = false;
+      var files = Array.prototype.slice.call(picker.files || []);
+      files.forEach(function (file) {
+        if (!/^image\//.test(file.type)) {
+          flash('只演示图片，其他类型暂不支持（“' + file.name + '”已忽略）');
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          uploads.push({
+            name: file.name,
+            size: fmtSize(file.size),
+            url: String(ev.target.result)
+          });
+          renderAttachments();
+        };
+        reader.readAsDataURL(file);
+      });
+      picker.value = '';
+    });
+  }
+
+  /* ---------- 清空 ---------- */
+  var resetBtn = document.getElementById('btn-reset');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      state = JSON.parse(JSON.stringify(DEFAULTS));
+      uploads = [];
+      materialEmpty = false;
+      freeMode = false;
+      freeReason = '';
+      fillInputs();
+      renderBase();
+      renderAttachments();
+    });
+  }
+
+  /* ---------- 导出图片 ---------- */
+  /* 导出对象固定是「虚拟假条生成器」视图：顶部导航栏 + 信息卡 + 正文，
+     不含底栏（底栏是固定定位的空容器，入图只会多一条灰带）。 */
+  var EXPORT_BG = '#efeff4';
+  var exportFmt = 'png';
+  var exportScale = 2;
+  var exportWidth = 390;               /* 逻辑宽度：模拟所选设备的屏幕宽度 */
+  var exportRatio = 0;                 /* 0 = 跟随内容；否则为 高/宽 比 */
+  var exportClip = 0;                  /* 内容高于一屏时：0 保留全部，1 截断到一屏 */
+  var exportData = null;               /* {url, width, height} */
+  var genSeq = 0;                      /* 连点时的请求序号，只认最后一次 */
+  var qrCap = document.getElementById('qr-cap');
+  var qrBox = document.getElementById('qr-preview');
+  var qrSave = document.getElementById('qr-save');
+  var qrGen = document.getElementById('qr-gen');
+
+  function setCap(text) {
+    if (qrCap) qrCap.textContent = text;
+  }
+  /* file:// 下画布不能读取本地图片文件，assets 里的小图走预置数据 */
+  function assetData(src) {
+    var m = /([^\/\\]+\.(?:png|jpe?g|gif))$/i.exec(src || '');
+    if (!m) return '';
+    return (window.ASSET_DATA || {})[m[1].toLowerCase()] || '';
+  }
+  /* 建一个固定宽度的导出容器：克隆导航栏、信息卡、正文，
+     把固定/绝对定位的栏改成文档流占位，原页面元素一律不动 */
+  function buildExportNode() {
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:fixed;left:-20000px;top:0;width:' + exportWidth +
+      'px;background:' + EXPORT_BG + ';overflow:hidden';
+    var nav = document.querySelector('#detail-header-view .weui_navbar');
+    if (nav) {
+      var n = nav.cloneNode(true);
+      n.style.position = 'relative';   /* 原为 absolute，需占住 50px 高度 */
+      n.style.zIndex = '0';
+      wrap.appendChild(n);
+    }
+    var ip = document.getElementById('info-panel');
+    if (ip) {
+      var c = ip.cloneNode(true);
+      c.style.marginTop = '0';         /* 原值用来避让浮层顶栏 */
+      c.style.display = 'block';       /* 导出面板打开时原节点是隐藏的 */
+      wrap.appendChild(c);
+    }
+    var dc = document.getElementById('detail-content-view');
+    if (dc) {
+      var d = dc.cloneNode(true);
+      d.style.paddingBottom = '0';     /* 原值用来避让底栏 */
+      d.style.display = 'block';       /* 同上 */
+      wrap.appendChild(d);
+    }
+    var imgs = wrap.getElementsByTagName('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var inline = assetData(imgs[i].getAttribute('src'));
+      if (inline) imgs[i].setAttribute('src', inline);
+    }
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+  /* 设备画布有上限（iOS 单边 4096、面积约 1600 万像素），超出会整张失败，
+     所以按内容实际尺寸先裁一下倍率，宁可小一点也不出错 */
+  function fitScale(w, h) {
+    var s = exportScale;
+    var maxSide = isIOS() ? 4096 : 8192;
+    var maxArea = isIOS() ? 16777216 : 268435456;
+    while (s > 1 && (w * s > maxSide || h * s > maxSide || (w * s) * (h * s) > maxArea)) s--;
+    return s;
+  }
+  /* 导出只在离屏容器里作画：页面的宽度、比例、字号一律不动 */
+  function makeExport() {
+    if (!window.modernScreenshot || !window.modernScreenshot.domToCanvas) {
+      return Promise.reject(new Error('导出组件未加载'));
+    }
+    var wrap = buildExportNode();
+    var restore = function () {
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+    };
+    var w = wrap.offsetWidth || exportWidth;
+    var natural = wrap.offsetHeight || 1;
+    /* 画面比例：内容不足一屏时用底色补齐；高于一屏时按需截断 */
+    var targetH = exportRatio > 0 ? Math.round(w * exportRatio) : 0;
+    var clipped = !!(targetH && natural > targetH + 1);
+    if (targetH && natural < targetH) wrap.style.minHeight = targetH + 'px';
+    if (clipped && exportClip) wrap.style.height = targetH + 'px';
+    var h = wrap.offsetHeight || natural;
+    var s = fitScale(w, h);
+    return window.modernScreenshot
+      .domToCanvas(wrap, { backgroundColor: EXPORT_BG, scale: s })
+      .then(function (cv) {
+        var mime = exportFmt === 'jpg' ? 'image/jpeg' : 'image/png';
+        return {
+          url: cv.toDataURL(mime, 0.92),
+          width: cv.width,
+          height: cv.height,
+          scale: s,
+          targetH: targetH,
+          clipped: clipped,
+          cut: !!(clipped && exportClip)
+        };
+      })
+      .then(function (res) {
+        restore();
+        return res;
+      }, function (err) {
+        restore();
+        throw err;
+      });
+  }
+  function genPreview() {
+    var seq = ++genSeq;
+    setCap('正在生成…');
+    if (qrBox) qrBox.innerHTML = '<div class="qr-empty">正在生成…</div>';
+    if (qrSave) qrSave.disabled = true;
+    return makeExport().then(function (res) {
+      if (seq !== genSeq) return;      /* 已有更新的请求，丢弃这次的产物 */
+      exportData = res;
+      if (qrBox) {
+        qrBox.innerHTML = '';
+        var img = document.createElement('img');
+        img.src = res.url;
+        img.alt = '导出预览';
+        qrBox.appendChild(img);
+      }
+      var line = (exportFmt === 'png' ? 'PNG' : 'JPG') + '，' + res.width + '×' + res.height + ' 像素';
+      if (res.targetH) {
+        if (res.cut) line += '，已按一屏截断';
+        else if (res.clipped) line += '，内容高于一屏，保留全部';
+        else line += '，按比例补齐了底部';
+      }
+      if (res.scale && res.scale !== exportScale) {
+        line += '；超出本机画布上限，已降为 ' + res.scale + '×';
+      }
+      setCap(line);
+      if (qrSave) qrSave.disabled = false;
+    }, function (err) {
+      if (seq !== genSeq) return;
+      exportData = null;
+      if (qrBox) qrBox.innerHTML = '<div class="qr-empty">生成失败</div>';
+      setCap('生成失败：' + ((err && err.message) || '未知错误'));
+      if (qrSave) qrSave.disabled = true;
+    });
+  }
+  function stampName() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return '虚拟假条生成器_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+      '-' + p(d.getHours()) + p(d.getMinutes()) +
+      (exportFmt === 'jpg' ? '.jpg' : '.png');
+  }
+  function isIOS() {
+    var nav = navigator || {};
+    return /iPad|iPhone|iPod/.test(nav.userAgent || '') ||
+      ((nav.platform === 'MacIntel') && nav.maxTouchPoints > 1);
+  }
+  function saveImage() {
+    if (!exportData) return;
+    var name = stampName();
+    var mime = exportFmt === 'jpg' ? 'image/jpeg' : 'image/png';
+    /* iOS 与部分内置浏览器不支持 a[download]，交给系统分享 */
+    if (isIOS() && navigator.canShare) {
+      try {
+        var bin = atob(exportData.url.split(',')[1] || '');
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        var file = new File([new Blob([bytes], { type: mime })], name, { type: mime });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: '虚拟假条生成器' });
+          return;
+        }
+      } catch (e) { /* 落到下载分支 */ }
+    }
+    var a = document.createElement('a');
+    a.href = exportData.url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 100);
+  }
+
+  (function bindExport() {
+    var btnCode = document.getElementById('btn-show-code');
+    if (btnCode) {
+      btnCode.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        go('qr');
+      });
+    }
+    var bindSeg = function (id, onPick) {
+      var box = document.getElementById(id);
+      if (!box) return;
+      var btns = box.getElementsByTagName('button');
+      var bindOne = function (btn) {
+        btn.addEventListener('click', function () {
+          for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('on', btns[k] === btn);
+          onPick(btn);
+          genPreview();
+        });
+      };
+      for (var i = 0; i < btns.length; i++) bindOne(btns[i]);
+    };
+    bindSeg('qr-fmt', function (btn) {
+      exportFmt = btn.getAttribute('data-fmt') === 'jpg' ? 'jpg' : 'png';
+    });
+    bindSeg('qr-dev', function (btn) {
+      exportWidth = parseInt(btn.getAttribute('data-w'), 10) || 390;
+    });
+    bindSeg('qr-ratio', function (btn) {
+      exportRatio = parseFloat(btn.getAttribute('data-r')) || 0;
+    });
+    bindSeg('qr-clip', function (btn) {
+      exportClip = btn.getAttribute('data-c') === '1' ? 1 : 0;
+    });
+    bindSeg('qr-scale', function (btn) {
+      exportScale = parseInt(btn.getAttribute('data-scale'), 10) || 2;
+    });
+    if (qrGen) qrGen.addEventListener('click', genPreview);
+    if (qrSave) qrSave.addEventListener('click', saveImage);
+    if (qrSave) qrSave.disabled = true;
+  })();
+
+  /* ---------- 启动 ---------- */
+
+  state = JSON.parse(JSON.stringify(DEFAULTS));
+  fillInputs();
+  renderBase();
+  renderAttachments();
+  show(currentView());
+  if (currentView() === 'qr') genPreview();
+})();
