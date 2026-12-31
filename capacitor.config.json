@@ -1,6 +1,6 @@
 {
   "appId": "io.github.baiyumian.leaveslip",
-  "appName": "虚拟假条生成器",
+  "appName": "虚拟假条",
   "webDir": "www",
   "android": {
     "allowMixedContent": false

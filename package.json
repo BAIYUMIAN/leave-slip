@@ -1,8 +1,8 @@
 {
   "name": "leave-slip",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
-  "description": "虚拟假条生成器",
+  "description": "虚拟假条",
   "scripts": {
     "sync:www": "powershell -ExecutionPolicy Bypass -File tools/sync-www.ps1",
     "cap:sync": "npm run sync:www && cap sync android"

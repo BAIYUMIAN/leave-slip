@@ -1,6 +1,6 @@
 /*!
- * 虚拟假条生成器 — app.js
- * 本文件负责本页的交互逻辑，不改变 虚拟假条生成器 视图的布局：
+ * 虚拟假条 — app.js
+ * 本文件负责本页的交互逻辑，不改变 虚拟假条 视图的布局：
  *   1) 顶部三个标签页在 base / edit / flow 之间切换（浮层，可用 #edit、#flow 直达）
  *   2) 编辑界面可修改表单全部字段，实时同步到正文
  *   3) 请假时长按起止时间自动算；请假事由由 原因 / 类别 / 住宿 / 地点 / 交通 自动拼成，
@@ -533,7 +533,7 @@
   }
 
   /* ---------- 导出图片 ---------- */
-  /* 导出对象固定是 虚拟假条生成器 视图：顶部导航栏 + 信息卡 + 正文，
+  /* 导出对象固定是 虚拟假条 视图：顶部导航栏 + 信息卡 + 正文，
      不含底栏（底栏是固定定位的空容器，入图只会多一条灰带）。 */
   var EXPORT_BG = '#efeff4';
   var exportFmt = 'png';
@@ -1410,7 +1410,7 @@
       var b64 = btoa(unescape(encodeURIComponent(text)));
       P.Filesystem.writeFile({ path: 'share/' + name, data: b64, directory: 'CACHE', recursive: true })
         .then(function (res) {
-          return P.Share.share({ title: '虚拟假条生成器', url: res.uri, dialogTitle: '导出数据文件' });
+          return P.Share.share({ title: '虚拟假条', url: res.uri, dialogTitle: '导出数据文件' });
         })
         .then(function () { done('已导出 ' + name); })
         .catch(function () { done('导出失败，请重试', true); });
@@ -1548,7 +1548,7 @@
       recursive: true
     }).then(function (res) {
       return P.Share.share({
-        title: '虚拟假条生成器',
+        title: '虚拟假条',
         url: res.uri,
         dialogTitle: '保存或分享图片'
       });
@@ -1626,7 +1626,7 @@
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         var file = new File([new Blob([bytes], { type: mime })], name, { type: mime });
         if (navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: '虚拟假条生成器' })
+          navigator.share({ files: [file], title: '虚拟假条' })
             .then(function () {
               setCap('已发送到系统分享');
               toast('已发送到系统分享');

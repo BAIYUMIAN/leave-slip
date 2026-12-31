@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">虚拟假条生成器</string>
-    <string name="title_activity_main">虚拟假条生成器</string>
+    <string name="app_name">虚拟假条</string>
+    <string name="title_activity_main">虚拟假条</string>
     <string name="package_name">io.github.baiyumian.leaveslip</string>
     <string name="custom_url_scheme">io.github.baiyumian.leaveslip</string>
 </resources>

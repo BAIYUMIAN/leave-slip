@@ -7,7 +7,14 @@
 /* ===== 壳端：状态栏让位 =====
    只在 body 带 in-app（由 js/shell.js 在壳里打上）时生效，网页端一条不命中。
    页面拿不到状态栏高度时变量留空，所有 calc 回落为 0px */
-body.in-app #detail-view{height:auto !important;min-height:100% !important;overflow-y:auto;-webkit-overflow-scrolling:touch}
+/* 表单页那条固定高度在窄屏会把后面的字段整段裁掉，所以窄屏放开高度、让整页可滚。
+   600px 以上的桌面宽屏、以及导出时用的离屏容器都不命中，892 手机视图不受影响 */
+@media (max-width:600px){
+body.page-body{overflow-y:auto;overflow-x:hidden}
+body.page-body #detail-view{height:auto !important;min-height:0 !important;overflow:visible}
+}
+body.in-app{overflow-y:auto;overflow-x:hidden}
+body.in-app #detail-view{height:auto !important;min-height:100% !important;overflow:visible !important}
 body.in-app .weui_navbar{top:var(--status-bar-h,0px)}
 body.in-app #info-panel{margin-top:calc(50px + var(--status-bar-h,0px)) !important}
 body.in-app .view-pane{top:calc(50px + var(--status-bar-h,0px))}
