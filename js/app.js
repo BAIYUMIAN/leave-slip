@@ -589,11 +589,22 @@
   }
   /* 设备画布有上限（iOS 单边 4096、面积约 1600 万像素），超出会整张失败，
      所以按内容实际尺寸先裁一下倍率，宁可小一点也不出错 */
+  /* 像素预算：按设备内存估一个「面积」上限（像素²），超了就降倍率。
+     注意 maximumCanvasSize 比的是边长，不是面积，别把预算塞那儿 */
+  function pixelBudget() {
+    var gb = navigator.deviceMemory || 0;
+    if (gb && gb <= 2) return 20e6;
+    if (gb && gb <= 4) return 32e6;
+    if (gb && gb <= 8) return 48e6;
+    if (gb) return 64e6;
+    return 32e6;
+  }
   function fitScale(w, h) {
     var s = exportScale;
     var maxSide = isIOS() ? 4096 : 8192;
     var maxArea = isIOS() ? 16777216 : 268435456;
-    while (s > 1 && (w * s > maxSide || h * s > maxSide || (w * s) * (h * s) > maxArea)) s--;
+    var cap = Math.min(maxArea, pixelBudget());
+    while (s > 1 && (w * s > maxSide || h * s > maxSide || (w * s) * (h * s) > cap)) s--;
     return s;
   }
   /* 导出只在离屏容器里作画：页面的宽度、比例、字号一律不动 */
@@ -615,13 +626,22 @@
     var h = wrap.offsetHeight || natural;
     var s = fitScale(w, h);
     return window.modernScreenshot
-      .domToCanvas(wrap, { backgroundColor: EXPORT_BG, scale: s })
+      .domToCanvas(wrap, {
+        backgroundColor: EXPORT_BG,
+        scale: s,
+        /* 兜底护栏，单位是边长：估算有偏差时插件会再等比缩一次 */
+        maximumCanvasSize: isIOS() ? 4096 : 8192
+      })
       .then(function (cv) {
         var mime = exportFmt === 'jpg' ? 'image/jpeg' : 'image/png';
+        var url = cv.toDataURL(mime, 0.92);   /* 必须先取图再清零 */
+        var cw = cv.width, ch = cv.height;    /* 尺寸也要在清零前记下 */
+        cv.width = 0;
+        cv.height = 0;                        /* 主动释放位图 */
         return {
-          url: cv.toDataURL(mime, 0.92),
-          width: cv.width,
-          height: cv.height,
+          url: url,
+          width: cw,
+          height: ch,
           scale: s,
           targetH: targetH,
           clipped: clipped,
@@ -686,7 +706,19 @@
     if (!exportData) return;
     var name = stampName();
     var mime = exportFmt === 'jpg' ? 'image/jpeg' : 'image/png';
-    /* iOS 与部分内置浏览器不支持 a[download]，交给系统分享 */
+    /* 能力阶梯：① 存系统相册 → ② 写 CACHE 再系统分享 → ③ 浏览器文件分享 → ④ 下载。
+       ①② 只在壳端成立（需 Filesystem + Share），第 2 期接入；
+       albumIdentifier 在 Android 必填，fileName 仅 Android 且不带扩展名 */
+    var C = window.Capacitor;
+    var P = C && C.Plugins;
+    var native = !!(P && P.Filesystem && P.Share);
+    if (native && P.Media) {
+      /* ① 待第 2 期：createAlbum('虚拟假条') → savePhoto({ albumIdentifier, fileName }) */
+    }
+    if (native) {
+      /* ② 待第 2 期：Filesystem.writeFile(CACHE) → Share.share */
+    }
+    /* ③ iOS 与部分内置浏览器不支持 a[download]，交给系统分享 */
     if (isIOS() && navigator.canShare) {
       try {
         var bin = atob(exportData.url.split(',')[1] || '');
