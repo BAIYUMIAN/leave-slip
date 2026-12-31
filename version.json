@@ -1,12 +1,12 @@
 {
   "app": {
-    "versionName": "1.0.2",
-    "versionCode": 3,
-    "apk": "leave-slip-1.0.2.apk",
+    "versionName": "1.0.3",
+    "versionCode": 4,
+    "apk": "leave-slip-1.0.3.apk",
     "minVersionCode": 1
   },
   "web": {
-    "version": "1.0.2",
+    "version": "1.0.3",
     "minAppVersionCode": 1
   }
 }
