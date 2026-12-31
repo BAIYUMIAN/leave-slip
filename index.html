@@ -133,6 +133,7 @@
 </div>
 <!-- ===== View: 表单预览 ===== -->
 <div id="page-edit" class="view-pane" style="display:none">
+ <div id="block-fields" class="set-block">
  <div class="pane-title">表单内容</div>
  <p class="set-hint">表单正文，标星项为必填项</p>
  <div class="set-card">
@@ -160,6 +161,8 @@
  <div class="set-row"><label class="req">家长是否知情</label><div class="ctl"><select data-bind="parentKnow"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
  <div class="set-row"><label class="req">家长联系方式</label><div class="ctl"><input data-bind="parentPhone" type="tel"></div></div>
  </div>
+ </div>
+ <div id="block-reason" class="set-block">
  <div class="pane-title">请假事由</div>
  <p class="set-hint" id="reason-hint">由上述字段自动生成</p>
  <div class="att-preview">
@@ -167,7 +170,9 @@
  <div class="reason-card" id="reason-preview"></div>
  </div>
  <a class="set-upload" id="btn-free-reason">自由编辑</a>
+ </div>
 
+ <div id="block-material" class="set-block">
  <div class="pane-title">请假相关材料</div>
  <p class="set-hint" id="up-hint">仅在本地预览，不会上传到任何服务器</p>
  <div class="att-preview">
@@ -177,12 +182,16 @@
  <label class="set-upload" for="file-input">＋ 选择图片</label>
  <input id="file-input" type="file" accept="image/*" multiple style="display:none">
  <a class="set-upload" id="btn-empty-mat" title="再次点击可恢复材料显示">材料留空</a>
+ </div>
 
+ <div id="block-reset" class="set-block">
  <a class="set-action" id="btn-reset">清空全部内容</a>
+ </div>
 </div>
 
 <!-- ===== View: 查看流程 ===== -->
 <div id="page-flow" class="view-pane" style="display:none">
+ <div id="block-applicant" class="set-block">
  <div class="pane-title">申请人信息</div>
  <p class="set-hint">表单正文，标星项为必填项</p>
  <div class="set-card">
@@ -193,6 +202,8 @@
  <div class="set-row"><label class="req">请假结束</label><div class="ctl"><input data-bind="end" type="datetime-local" step="60"></div></div>
  <div class="set-row"><label>请假时长</label><div class="ctl"><input data-bind="days" type="text" readonly></div></div>
  </div>
+ </div>
+ <div id="block-form" class="set-block">
  <div class="pane-title">审批人信息</div>
  <p class="set-hint">表单正文，标星项为必填项</p>
  <div class="set-card">
@@ -203,6 +214,8 @@
  <div class="set-row"><label>审批结果</label><div class="ctl"><input data-bind="statusText" type="text" readonly></div></div>
  <div class="set-row"><label>身份标签</label><div class="ctl"><input data-bind="role" type="text" readonly></div></div>
  </div>
+ </div>
+ <div id="block-about" class="set-block">
  <div class="pane-title">免责声明</div>
  <p class="set-hint">请务必阅读并遵守本声明，因违反本声明产生的一切后果作者概不负责</p>
  <details class="disclaimer">
@@ -223,8 +236,10 @@
  <p class="d-note">继续使用即视为已阅读并同意上述说明。</p>
  </div>
  </details>
+ </div>
 </div>
 <div id=page-qr class="view-pane">
+ <div id="block-export" class="set-block">
  <div class="pane-title">导出图片</div>
  <p class=set-hint>把「虚拟假条生成器」整页导出为一张图片，含顶部导航栏</p>
  <div class=set-card>
@@ -234,6 +249,8 @@
  <div class=set-row><label>超出时</label><div class=ctl><div class=seg id=qr-clip><button type=button class=on data-c=0>保留全部</button><button type=button data-c=1>截断到一屏</button></div></div></div>
  <div class=set-row><label>清晰度</label><div class=ctl><div class=seg id=qr-scale><button type=button data-scale=1>1×</button><button type=button class=on data-scale=2>2×</button><button type=button data-scale=3>3×</button></div></div></div>
  </div>
+ </div>
+ <div id="block-preview" class="set-block">
  <div class="pane-title">预览</div>
  <p class=set-hint id=qr-cap>PNG，宽 780 像素</p>
  <div class=qr-preview id=qr-preview><div class=qr-empty>正在生成…</div></div>
@@ -242,6 +259,7 @@
  <button type="button" class="btn-line primary" id=qr-save>保存图片</button>
  </div>
  <p class=set-hint>导出范围为「虚拟假条生成器」整页，不含底栏；内容不足一屏时按所选比例补底色</p>
+ </div>
 </div>
 
 </div>
