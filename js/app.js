@@ -27,6 +27,9 @@
     submitAt: '', approvedAt: ''
   };
 
+  /* ---------- 本地草稿 ---------- */
+  var DRAFT_KEY = 'leave-slip:draft:v1';
+
   var LABELS = {
     no: '编号', name: '姓名', sid: '学号', sex: '性别', age: '年龄',
     college: '所在学院', klass: '所在班级', phone: '手机号码',
@@ -185,6 +188,7 @@
       if (!freeMode) freeReason = '';
       renderReasonCard();
       renderBase();
+      writeDraft();
     });
   }
   (function bindReasonEditing() {
@@ -196,6 +200,7 @@
       each('[data-f="reason"]', function (p) {
         p.textContent = freeReason ? ('请假事由: ' + freeReason) : '请假事由:';
       });
+      writeDraft();
     });
   })();
   /* 是否因病=是 时，症状/就诊/医院/诊断才标必填 */
@@ -241,6 +246,7 @@
       if (other !== el) other.value = el.value;
     });
     renderBase();
+    scheduleDraft();
   }
   each('[data-bind]', function (el) {
     if (el.hasAttribute('readonly')) return;
@@ -275,6 +281,7 @@
     return PANES[h] ? h : 'base';
   }
   function go(view) {
+    writeDraft();
     var target = HASH[view] || HASH.base;
     if (location.hash === target) show(view);
     else location.hash = target;
@@ -335,6 +342,7 @@
       ev.preventDefault();
       uploads.splice(idx, 1);
       renderAttachments();
+      writeDraft();
     });
   }
   function renderAttachments() {
@@ -371,8 +379,8 @@
     }
     if (emptyBtn) {
       emptyBtn.classList.toggle('on', materialEmpty);
-      emptyBtn.textContent = materialEmpty ? '显示示例' : '材料留空';
-      emptyBtn.title = materialEmpty ? '点击让材料板块回到表单里' : '将材料板块从表单中隐藏';
+      emptyBtn.textContent = materialEmpty ? '恢复材料' : '材料留空';
+      emptyBtn.title = materialEmpty ? '恢复材料区的显示' : '暂时隐去材料区，已选图片不会丢失';
     }
   }
 
@@ -395,6 +403,7 @@
       ev.preventDefault();
       materialEmpty = !materialEmpty;
       renderAttachments();
+      writeDraft();
     });
   }
 
@@ -416,6 +425,7 @@
             url: String(ev.target.result)
           });
           renderAttachments();
+          writeDraft();
         };
         reader.readAsDataURL(file);
       });
@@ -427,14 +437,17 @@
   var resetBtn = document.getElementById('btn-reset');
   if (resetBtn) {
     resetBtn.addEventListener('click', function () {
+      clearDraft();
       state = JSON.parse(JSON.stringify(DEFAULTS));
       uploads = [];
       materialEmpty = false;
       freeMode = false;
       freeReason = '';
+      genSeq++;                        /* 让进行中的导出作废 */
       fillInputs();
       renderBase();
       renderAttachments();
+      resetExportPanel();
     });
   }
 
@@ -456,6 +469,35 @@
 
   function setCap(text) {
     if (qrCap) qrCap.textContent = text;
+  }
+  /* 把五个分段的高亮对齐到给定值；缺省项回默认档。
+     注意 0 是合法值（跟随内容 / 保留全部），不能用 || 判空 */
+  function applyExportPanel(o) {
+    o = o || {};
+    var fmt = (o.fmt === 'jpg' || o.fmt === 'png') ? o.fmt : 'png';
+    var w = typeof o.width === 'number' ? o.width : 390;
+    var r = typeof o.ratio === 'number' ? o.ratio : 0;
+    var c = typeof o.clip === 'number' ? o.clip : 0;
+    var sc = typeof o.scale === 'number' ? o.scale : 2;
+    function seg(id, match) {
+      var box = document.getElementById(id);
+      if (!box) return;
+      var btns = box.getElementsByTagName('button');
+      for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('on', match(btns[i]));
+    }
+    seg('qr-fmt', function (b) { return b.getAttribute('data-fmt') === fmt; });
+    seg('qr-dev', function (b) { return b.getAttribute('data-w') === String(w); });
+    seg('qr-ratio', function (b) { return b.getAttribute('data-r') === String(r); });
+    seg('qr-clip', function (b) { return b.getAttribute('data-c') === String(c); });
+    seg('qr-scale', function (b) { return b.getAttribute('data-scale') === String(sc); });
+    exportFmt = fmt; exportWidth = w; exportRatio = r; exportClip = c; exportScale = sc;
+    exportData = null;
+    setCap('尚未生成');
+    if (qrBox) qrBox.innerHTML = '<div class="qr-empty">尚未生成</div>';
+    if (qrSave) qrSave.disabled = true;
+  }
+  function resetExportPanel() {
+    applyExportPanel({ fmt: 'png', width: 390, ratio: 0, clip: 0, scale: 2 });
   }
   /* file:// 下画布不能读取本地图片文件，assets 里的小图走预置数据 */
   function assetData(src) {
@@ -637,6 +679,7 @@
         btn.addEventListener('click', function () {
           for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('on', btns[k] === btn);
           onPick(btn);
+          writeDraft();
           genPreview();
         });
       };
@@ -662,12 +705,78 @@
     if (qrSave) qrSave.disabled = true;
   })();
 
+  /* ---------- 本地草稿读写 ---------- */
+  /* 表单字段嵌在 state 下，状态位平铺在顶层；两层各管各的。
+     校验对象必须是 obj.state，对着顶层遍历 DEFAULTS 的键会全部落空 */
+  function readDraft() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return {};
+      var obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object') return {};
+      var src = (obj.state && typeof obj.state === 'object') ? obj.state : {};
+      var st = {}, k;
+      for (k in DEFAULTS) {
+        if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+        if (typeof src[k] !== typeof DEFAULTS[k]) continue;
+        st[k] = src[k];
+      }
+      return {
+        state: st,
+        materialEmpty: obj.materialEmpty, freeMode: obj.freeMode, freeReason: obj.freeReason,
+        exportFmt: obj.exportFmt, exportScale: obj.exportScale, exportRatio: obj.exportRatio,
+        exportWidth: obj.exportWidth, exportClip: obj.exportClip
+      };
+    } catch (e) { return {}; }
+  }
+  /* 只存文本与状态位，不存 uploads / exportData（图片体积不可控） */
+  function writeDraft() {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        state: state,
+        materialEmpty: materialEmpty, freeMode: freeMode, freeReason: freeReason,
+        exportFmt: exportFmt, exportScale: exportScale, exportRatio: exportRatio,
+        exportWidth: exportWidth, exportClip: exportClip
+      }));
+    } catch (e) { /* 配额满 / 无痕 / 被策略禁用：静默跳过 */ }
+  }
+  function clearDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }
+  var draftTimer = 0;
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(writeDraft, 500);
+  }
+
   /* ---------- 启动 ---------- */
 
+  var saved = readDraft();
   state = JSON.parse(JSON.stringify(DEFAULTS));
+  var sk, srcState = saved.state || {};
+  for (sk in srcState) {
+    if (Object.prototype.hasOwnProperty.call(srcState, sk)) state[sk] = srcState[sk];
+  }
+  if (typeof saved.materialEmpty === 'boolean') materialEmpty = saved.materialEmpty;
+  if (typeof saved.freeMode === 'boolean') freeMode = saved.freeMode;
+  if (typeof saved.freeReason === 'string') freeReason = saved.freeReason;
+  if (saved.exportFmt === 'jpg' || saved.exportFmt === 'png') exportFmt = saved.exportFmt;
+  if ([1, 2, 3].indexOf(saved.exportScale) >= 0) exportScale = saved.exportScale;
+  if ([390, 430, 768].indexOf(saved.exportWidth) >= 0) exportWidth = saved.exportWidth;
+  if ([0, 2.1667, 1.7778, 1.3333, 0.75].indexOf(saved.exportRatio) >= 0) exportRatio = saved.exportRatio;
+  if ([0, 1].indexOf(saved.exportClip) >= 0) exportClip = saved.exportClip;
   fillInputs();
   renderBase();
   renderAttachments();
+  applyExportPanel({
+    fmt: exportFmt, width: exportWidth, ratio: exportRatio, clip: exportClip, scale: exportScale
+  });
   show(currentView());
   if (currentView() === 'qr') genPreview();
+
+  /* 移动端被切后台时不走 unload，靠这一条兜底；
+     桌面按 F5 时它不触发，所以状态位变更处都当场写 */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') writeDraft();
+  });
 })();
