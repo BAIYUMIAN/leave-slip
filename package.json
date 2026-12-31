@@ -1,6 +1,6 @@
 {
   "name": "leave-slip",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "虚拟假条生成器",
   "scripts": {

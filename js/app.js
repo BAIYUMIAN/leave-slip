@@ -943,10 +943,50 @@
   var updateSilent = false;   /* 用户点了后台更新：不显示进度，也不自动拉起安装器 */
   var updateState = '';       /* '' | 'downloading' | 'ready' */
   var pendingApk = '';
+  /* Android 上 downloadFile 不创建缺失的父目录，必须先建 update/，
+     否则第一次下载必定 ENOENT（下载前顺手清掉上一次的包，避免堆叠） */
+  function resetUpdateDir(P) {
+    if (!P || !P.Filesystem) return Promise.resolve();
+    var fs = P.Filesystem;
+    var rm = (typeof fs.rmdir === 'function')
+      ? fs.rmdir({ path: 'update', directory: 'CACHE', recursive: true }).catch(function () {})
+      : Promise.resolve();
+    return rm.then(function () {
+      if (typeof fs.mkdir !== 'function') return null;
+      return fs.mkdir({ path: 'update', directory: 'CACHE', recursive: true }).catch(function () {});
+    });
+  }
+
+  /* 候选地址：首选源 → 直链 → 其余可用源，去重后最多三个，
+     避免单个镜像站挂掉就整条链路失败 */
+  function apkCandidates(st) {
+    var remote = st && st.remote;
+    if (!remote || !remote.app || !remote.app.apk) return [];
+    var direct = APK_BASE + (remote.app.versionName || '') + '/' + remote.app.apk;
+    var out = [], seen = {};
+    function add(u) {
+      if (!u || seen[u] || out.length >= 3) return;
+      seen[u] = 1;
+      out.push(u);
+    }
+    var best = st.best;
+    var raw = st.raw || [];
+    var i;
+    if (best) add(apkUrlOf(remote, best));
+    add(direct);
+    for (i = 0; i < raw.length; i++) {
+      if (!raw[i] || !raw[i].ok) continue;
+      if (best && raw[i].url === best.url) continue;
+      add(apkUrlOf(remote, raw[i]));
+      if (out.length >= 3) break;
+    }
+    return out;
+  }
+
   function downloadAndInstall(P, st) {
     if (updateState === 'downloading') return;
-    var url = apkUrlOf(st.remote, st.best);
-    if (!url) {
+    var urls = apkCandidates(st);
+    if (!urls.length) {
       toast('拿不到下载地址，请稍后再试', true);
       return;
     }
@@ -954,27 +994,46 @@
     var prog = document.getElementById('update-progress');
     var fill = document.getElementById('update-fill');
     var pctEl = document.getElementById('update-pct');
-    var fname = 'update-' + (st.remote.app.versionName || 'new') + '.apk';
+    var fname = 'update-' + ((st.remote && st.remote.app && st.remote.app.versionName) || 'new') + '.apk';
+    var lastMsg = '';
     updateState = 'downloading';
     if (prog && !updateSilent) prog.style.display = 'flex';
     if (btn) {
       btn.disabled = true;
       btn.textContent = updateSilent ? '正在后台下载…' : '正在下载 0%';
     }
-    P.Filesystem.downloadFile({
-      url: url,
-      path: 'update/' + fname,
-      directory: 'CACHE',
-      recursive: true,
-      progress: function (p) {
-        if (!p || !p.contentLength) return;
-        if (updateState !== 'downloading') return;   /* 已完成就别再往前改文案 */
-        var pc = Math.min(100, Math.max(0, Math.round((p.bytes * 100) / p.contentLength)));
-        if (fill) fill.style.width = pc + '%';
-        if (pctEl) pctEl.textContent = pc + '%';
-        if (btn && !updateSilent) btn.textContent = '正在下载 ' + pc + '%';
+
+    function attempt(i) {
+      if (i >= urls.length) return Promise.reject(new Error(lastMsg || 'all sources failed'));
+      if (i > 0) {
+        if (fill) fill.style.width = '0%';
+        if (pctEl) pctEl.textContent = '0%';
+        if (btn && !updateSilent) btn.textContent = '正在下载 0%';
       }
-    }).then(function (res) {
+      return resetUpdateDir(P).then(function () {
+        return P.Filesystem.downloadFile({
+          url: urls[i],
+          path: 'update/' + fname,
+          directory: 'CACHE',
+          progress: function (p) {
+            if (!p || !p.contentLength) return;
+            if (updateState !== 'downloading') return;   /* 已完成就别再往前改文案 */
+            var pc = Math.min(100, Math.max(0, Math.round((p.bytes * 100) / p.contentLength)));
+            if (fill) fill.style.width = pc + '%';
+            if (pctEl) pctEl.textContent = pc + '%';
+            if (btn && !updateSilent) btn.textContent = '正在下载 ' + pc + '%';
+          }
+        });
+      }).then(function (res) {
+        if (!res || !res.path) throw new Error('empty path');
+        return res;
+      }).catch(function (e) {
+        lastMsg = (e && e.message) || 'failed';
+        return attempt(i + 1);
+      });
+    }
+
+    attempt(0).then(function (res) {
       updateState = 'ready';
       pendingApk = res.path;
       if (fill) fill.style.width = '100%';
@@ -990,16 +1049,18 @@
         filePath: res.path,
         contentType: 'application/vnd.android.package-archive',
         openWithDefault: true
+      }).then(function () {
+        if (btn) { btn.disabled = false; btn.textContent = '安装新版本'; }
+        toast('安装器已打开');
+      }, function () {
+        if (btn) { btn.disabled = false; btn.textContent = '安装新版本'; }
+        toast('安装包已下载，但无法打开系统安装器', true);
       });
-    }).then(function () {
-      if (updateSilent) return;
-      if (btn) { btn.disabled = false; btn.textContent = '下载并安装'; }
-      toast('安装器已打开');
-    }).catch(function () {
+    }, function () {
       updateState = '';
       pendingApk = '';
       if (btn) { btn.disabled = false; btn.textContent = '下载失败，重试'; }
-      toast('下载失败，请检查网络后重试', true);
+      toast('下载失败：网络或存储异常，可再点一次重试', true);
     });
   }
 
@@ -1483,6 +1544,14 @@
         .catch(function () {});
     } catch (e) { /* 插件未就绪 */ }
   }
+  /* 历史安装包每个约 5MB，启动时清掉，等下次点更新再重新下载 */
+  function cleanUpdateCache(P) {
+    if (!P || !P.Filesystem || typeof P.Filesystem.rmdir !== 'function') return;
+    try {
+      P.Filesystem.rmdir({ path: 'update', directory: 'CACHE', recursive: true })
+        .catch(function () {});
+    } catch (e) { /* 插件未就绪 */ }
+  }
   function saveImage() {
     if (!exportData) return;
     if (qrSave && qrSave.disabled) return;   /* 尚未生成或保存正进行中，避免压出重复图 */
@@ -1659,7 +1728,7 @@
   if (currentView() === 'qr') runPreview();
 
   var capP = window.Capacitor && window.Capacitor.Plugins;
-  if (capP && capP.Filesystem) cleanShareCache(capP);
+  if (capP && capP.Filesystem) { cleanShareCache(capP); cleanUpdateCache(capP); }
 
   buildUpdateCard();
   /* 能力自检先算好，renderUpdate 一渲染就能带上；不联网、不产生任何导出动作 */
