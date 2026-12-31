@@ -55,6 +55,12 @@
 .disclaimer-body .d-title{font-size:13px;color:#333;font-weight:bold;margin-top:14px}
 .disclaimer-body strong{color:#333;font-weight:bold}
 .disclaimer-body .d-note{margin-top:14px;color:#999}
+/* 版本与环境的信息行：左标签右值，行间细线，无段间距 */
+.disclaimer-body .ver-row{display:flex;align-items:baseline;padding:8px 0;border-bottom:1px solid #f3f3f3}
+.disclaimer-body .ver-row:first-child{padding-top:2px}
+.disclaimer-body .ver-row:last-child{border-bottom:0;padding-bottom:2px}
+.disclaimer-body .ver-row .ver-k{flex:0 0 auto;margin-right:12px;color:#888}
+.disclaimer-body .ver-row .ver-v{flex:1;text-align:right;color:#333;word-break:break-all}
 
 /* ===== 导出图片 ===== */
 .seg{display:flex;flex-wrap:wrap}

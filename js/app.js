@@ -499,6 +499,53 @@
   function resetExportPanel() {
     applyExportPanel({ fmt: 'png', width: 390, ratio: 0, clip: 0, scale: 2 });
   }
+
+  /* ---------- 关于工具：版本与环境 ---------- */
+  function verRow(label, value) {
+    var row = document.createElement('div');
+    row.className = 'ver-row';
+    var k = document.createElement('span');
+    k.className = 'ver-k';
+    k.textContent = label;
+    var v = document.createElement('span');
+    v.className = 'ver-v';
+    v.textContent = value;
+    row.appendChild(k);
+    row.appendChild(v);
+    return row;
+  }
+  function chromiumVersion() {
+    var m = /Chrome\/([0-9]+)/.exec(navigator.userAgent || '');
+    return (m && m[1]) || '未知';
+  }
+  /* 容器类型 + Chromium 版本，同一套取法覆盖网页端与壳端 */
+  function envLabel() {
+    var isApp = !!(window.Capacitor && window.Capacitor.Plugins);
+    return (isApp ? 'App' : 'Web') + ' (Chrome ' + chromiumVersion() + ')';
+  }
+  function fillAbout() {
+    var box = document.getElementById('ver-body');
+    if (!box) return;
+    box.innerHTML = '';
+    var toolVer = (window.BUILD_INFO && window.BUILD_INFO.tool) || '—';
+    box.appendChild(verRow('工具版本', toolVer));
+    box.appendChild(verRow('运行环境', envLabel()));
+    /* 应用版本只有壳端才拿得到；网页端整行不出现 */
+    var Cap = window.Capacitor;
+    var appPlug = Cap && Cap.Plugins && Cap.Plugins.App;
+    if (appPlug && typeof appPlug.getInfo === 'function') {
+      try {
+        var ret = appPlug.getInfo();
+        if (ret && typeof ret.then === 'function') {
+          ret.then(function (info) {
+            if (info && info.version) {
+              box.insertBefore(verRow('应用版本', info.version), box.firstChild);
+            }
+          });
+        }
+      } catch (e) { /* 拿不到就不显示这一行 */ }
+    }
+  }
   /* file:// 下画布不能读取本地图片文件，assets 里的小图走预置数据 */
   function assetData(src) {
     var m = /([^\/\\]+\.(?:png|jpe?g|gif))$/i.exec(src || '');
@@ -771,6 +818,7 @@
   applyExportPanel({
     fmt: exportFmt, width: exportWidth, ratio: exportRatio, clip: exportClip, scale: exportScale
   });
+  fillAbout();
   show(currentView());
   if (currentView() === 'qr') genPreview();
 
