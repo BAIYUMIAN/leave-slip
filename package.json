@@ -1,0 +1,24 @@
+{
+  "name": "leave-slip",
+  "version": "1.0.0",
+  "private": true,
+  "description": "虚拟假条生成器",
+  "scripts": {
+    "sync:www": "powershell -ExecutionPolicy Bypass -File tools/sync-www.ps1",
+    "cap:sync": "npm run sync:www && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/file-opener": "^8.0.1",
+    "@capacitor-community/media": "^9.1.0",
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/app": "^8.1.3",
+    "@capacitor/core": "^8.7.2",
+    "@capacitor/filesystem": "^8.1.7",
+    "@capacitor/share": "^8.0.4",
+    "@capacitor/status-bar": "^8.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.7.2"
+  }
+}

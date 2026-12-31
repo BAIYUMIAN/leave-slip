@@ -10,3 +10,7 @@ desktop.ini
 _t*.html
 _tmp/
 *.log
+
+# Node 依赖与 Capacitor 生成物（android/ 本身提交，产物由 android/.gitignore 管）
+node_modules/
+www/
