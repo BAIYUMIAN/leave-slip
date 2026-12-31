@@ -1,8 +1,8 @@
 # 虚拟假条生成器
 
-一份仿高校学生请假审批详情界面的纯静态页面，用于架空世界观设定、原创角色（OC）创作，以及移动端排版与整页导出成图的前端演示。当前版本 **v1.0**。
+一份仿高校学生请假审批详情界面的纯静态页面，用于架空世界观设定、原创角色（OC）创作，以及移动端排版与整页导出成图的前端演示。当前版本 **v1.0**，含网页版与安卓版。
 
-单页运行，无后端、无接口、无网络请求。界面中的校名、院系、班级、姓名、学号、联系方式等一切字段均为虚构占位，不含任何真实机构标识与真实个人信息。
+单页运行，无后端、无接口。界面中的校名、院系、班级、姓名、学号、联系方式等一切字段均为虚构占位，不含任何真实机构标识与真实个人信息。
 
 ## 页面构成
 
@@ -57,11 +57,19 @@ index.html 页面结构：虚拟假条生成器 + 三个浮层视图
 css/weui.css 基础组件样式（WeUI v0.4.2）
 css/page.css 页面自建样式、浮层与导出面板样式
 js/app.js 交互逻辑：字段绑定、拼句、材料、视图路由、导出
+js/discovery.js 多源连通性探测与打分
+js/shell.js 安卓壳内的状态栏让位与返回键
+js/build-info.js 构建版本号
 js/assets-inline.js 导出用的内置图片数据
 js/vendor/modern-screenshot.js 出图库（modern-screenshot 4.7.0）
 assets/male.png 默认头像（申请人与审批人共用）
 assets/form-title-icon.png 材料板块图标
+assets/logo.svg 应用图标源图
+package.json 安卓打包的依赖与脚本
+capacitor.config.json 壳配置
 tools/build-assets.ps1 重新生成 js/assets-inline.js
+tools/sync-www.ps1 把页面同步到 www/
+android/ 安卓工程，由 cap add android 生成
 ```
 
 ## 本地运行
@@ -84,9 +92,26 @@ npx serve .
 pwsh -File tools/build-assets.ps1
 ```
 
+## 手机版
+
+安卓安装包见仓库根目录，也可自行打包：
+
+```bash
+npm install
+npm run cap:sync
+cd android
+./gradlew assembleDebug        # Windows 上为 gradlew.bat assembleDebug
+```
+
+装好后与网页版功能一致，另有三项只在手机上生效：
+
+- 导出图片存进系统相册中名为 `虚拟假条` 的相簿；存不进去时改为拉起系统分享。
+- 关于工具里多一张 **连通性与更新** 卡，可检测各下载源是否可达，有新版本时直接下载安装包。
+- 返回键：不在首页时先退回第一页，在首页再按才退出。
+
 ## 数据与隐私
 
-页面为纯静态本地演示：不接入任何接口，不向云端上传或传输任何数据。所填内容与导出设置自动保存在本机浏览器中，不会离开这台设备；选择的本地图片只用于当前预览，刷新或关闭页面即不再保留。可用清空缓存一次性清除本机保存的内容。
+页面为纯本地演示：不接入任何机构接口，数据不在任何云端存储，全部只留在本机。所填内容与导出设置保存在本机存储中，不会离开这台设备；选择的本地图片只用于当前预览，刷新或关闭页面即不再保留。可用清空缓存一次性清除本机保存的内容。安卓版同样只在本机读写，版本检测只做只读的网络查询，不上传任何内容。
 
 ## 免责
 
@@ -100,6 +125,9 @@ pwsh -File tools/build-assets.ps1
 | --- | --- | --- | --- |
 | WeUI | v0.4.2 | MIT | 基础组件样式，`css/weui.css` 保留原始许可头 |
 | modern-screenshot | 4.7.0 | MIT | DOM 转图片，`js/vendor/modern-screenshot.js` |
+| Capacitor | 8.7.2 | MIT | 安卓壳运行时，`android/` 与 `package.json` |
+| @capacitor-community/media | 9.1.0 | MIT | 存入系统相册 |
+| @capacitor-community/file-opener | 8.0.1 | MIT | 拉起系统安装器 |
 
 许可全文见 [THIRD-PARTY.md](THIRD-PARTY.md)。
 
