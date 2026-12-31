@@ -1,9 +1,9 @@
 /*!
  * 虚拟假条生成器 — app.js
- * 本文件负责本页的交互逻辑，不改变「虚拟假条生成器」视图的布局：
+ * 本文件负责本页的交互逻辑，不改变 虚拟假条生成器 视图的布局：
  *   1) 顶部三个标签页在 base / edit / flow 之间切换（浮层，可用 #edit、#flow 直达）
  *   2) 编辑界面可修改表单全部字段，实时同步到正文
- *   3) 请假时长按起止时间自动算；请假事由由「原因 / 类别 / 住宿 / 地点 / 交通」自动拼成，
+ *   3) 请假时长按起止时间自动算；请假事由由 原因 / 类别 / 住宿 / 地点 / 交通 自动拼成，
  *      编辑页以卡片预览，正文里就是这段话本身
  *   4) 材料区支持选择本地图片：图片落进材料条目的图位（结构一致），
  *      并在编辑页的“实际效果”卡片里实时镜像
@@ -21,7 +21,7 @@
     sick: '', symptom: '', visited: '', hospital: '', diagnosis: '',
     start: '', end: '',
     leaveType: '', cause: '', stayDorm: '', dest: '', traffic: '',
-    leave: '', parentKnow: '', parentPhone: '',
+    leave: '', parentKnow: '是', parentPhone: '',
     statusText: '已通过',
     reviewer: '', reviewerSex: '男', role: '辅导员',
     submitAt: '', approvedAt: ''
@@ -113,18 +113,22 @@
       + '请假时间为' + seg(s, html) + '至' + seg(e, html) + '，共计' + seg(days, html) + '，'
       + '期间' + seg(stay, html) + '，'
       + '前往地点为' + seg(state.dest, html) + '。'
-      + '往返交通：' + seg(state.traffic, html) + '，' + seg(e, html) + '前返校，不影响课程安排。'
+      + '往返交通为' + seg(state.traffic, html) + '，' + seg(e, html) + '前返校，不影响课程安排。'
       + '家长知情并同意。请老师批准。';
   }
 
   /* ---------- 渲染 ---------- */
+  /* 正文内容改过就把导出预览标记为过期，进导出页时重新栅格化，
+     没改过则复用上一次的成图，省一次重算 */
+  var exportDirty = true;
   function renderBase() {
+    exportDirty = true;
     each('[data-f]', function (p) {
       var k = p.getAttribute('data-f');
       var label = LABELS[k] || k;
       var v;
       if (k === 'reason') v = (freeMode && freeReason) ? freeReason : composeReason(false);
-      else if (k === 'days') v = leaveSpan();
+      else if (k === 'days') v = leaveSpan() || '—';
       else if (k === 'start' || k === 'end') v = fmtTime(state[k]);
       else v = state[k];
       v = (v == null ? '' : String(v));
@@ -150,6 +154,7 @@
   var FREE_REQ = ['leaveType', 'cause', 'stayDorm', 'dest', 'traffic'];
 
   function renderReasonCard() {
+    exportDirty = true;
     var card = document.getElementById('reason-preview');
     if (card) {
       if (freeMode) {
@@ -220,7 +225,7 @@
   }
   function renderDerived() {
     var d = leaveSpan(), u = usedSpan();
-    each('[data-bind="days"]', function (el) { el.value = d; });
+    each('[data-bind="days"]', function (el) { el.value = d || '—'; });
     each('[data-bind="used"]', function (el) { el.value = u || '—'; });
   }
   function fillInputs() {
@@ -256,10 +261,10 @@
 
   /* ---------- 视图切换 ---------- */
   var BASE_NODES = '#info-panel,#detail-content-view,#read';
-  var TAB_BTN = { base: '#btn-base', edit: '#btn-form', flow: '#btn-flow', qr: '#btn-base' };
+  var TAB_BTN = { base: '#btn-base', edit: '#btn-form', flow: '#btn-flow', qr: '#btn-base', data: '#btn-base' };
   var TAB_OF = { 'btn-base': 'base', 'btn-form': 'edit', 'btn-flow': 'flow' };
-  var HASH = { base: '#base', edit: '#edit', flow: '#flow', qr: '#qr' };
-  var PANES = { edit: 1, flow: 1, qr: 1 };
+  var HASH = { base: '#base', edit: '#edit', flow: '#flow', qr: '#qr', data: '#data' };
+  var PANES = { edit: 1, flow: 1, qr: 1, data: 1 };
 
   function show(view) {
     if (!PANES[view]) view = 'base';
@@ -275,6 +280,7 @@
       var pane = document.getElementById('page-' + view);
       if (pane) pane.scrollTop = 0;
     }
+    if (view === 'data') refreshDataPanel();
   }
   function currentView() {
     var h = (location.hash || '').replace('#', '');
@@ -296,20 +302,21 @@
   window.addEventListener('hashchange', function () {
     var v = currentView();
     show(v);
-    if (v === 'qr') genPreview();
+    /* 内容没改过就复用上一次的成图，改过才重新栅格化 */
+    if (v === 'qr' && (!exportData || exportDirty)) runPreview();
   });
 
   var btnDetail = document.getElementById('btn-show-detail');
   if (btnDetail) {
     btnDetail.addEventListener('click', function (ev) {
       ev.preventDefault();
-      go('edit');
+      go('data');
     });
   }
 
   /* ---------- 材料：本地图片 + 实际效果镜像 ---------- */
   var uploads = [];                    /* [{name, size, url}] */
-  var materialEmpty = false;           /* 勾了「材料留空」：正文里不显示任何材料条目 */
+  var materialEmpty = false;           /* 勾了 材料留空：正文里不显示任何材料条目 */
   var emptyBtn = document.getElementById('btn-empty-mat');
   var pickBtn = document.querySelector('label.set-upload[for="file-input"]');
   var baseList = document.getElementById('file-list');
@@ -326,6 +333,63 @@
   function fmtSize(bytes) {
     if (bytes >= 1048576) return (bytes / 1048576).toFixed(2) + 'MB';
     return (bytes / 1024).toFixed(2) + 'KB';
+  }
+  /* 选图压缩：最长边压到 PIC_MAX 再按 JPEG 0.85 重编码。
+     任何一步不可用都退回原始数据，最坏结果与不压缩时一致 */
+  var PIC_MAX = 1024;      /* 材料图最长边像素，缩略图实际只显示 60px 宽 */
+  var PIC_LIMIT = 9;       /* 材料张数上限，超出的只提示不强行塞进列表 */
+  function dataUrlBytes(url) {
+    var i = url.indexOf(',');
+    return i < 0 ? 0 : Math.round((url.length - i - 1) * 3 / 4);
+  }
+  function compressPic(file, done) {
+    var raw = function () {
+      var r = new FileReader();
+      r.onload = function (ev) { done(String(ev.target.result), file.size); };
+      r.onerror = function () { done(null, 0); };
+      r.readAsDataURL(file);
+    };
+    var draw = function (src, w, h) {
+      var s = (w && h) ? Math.min(1, PIC_MAX / Math.max(w, h)) : 0;
+      if (!s || s >= 1) { raw(); return; }      /* 已在范围内：不重编码，不损画质 */
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(w * s);
+      cv.height = Math.round(h * s);
+      var ctx = cv.getContext && cv.getContext('2d');
+      if (!ctx) { raw(); return; }
+      /* JPEG 没有透明通道，先铺白底，否则透明图会出黑块 */
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(src, 0, 0, cv.width, cv.height);
+      var out = '';
+      try { out = cv.toDataURL('image/jpeg', 0.85); } catch (e) { raw(); return; }
+      if (!out) { raw(); return; }
+      done(out, dataUrlBytes(out));
+    };
+    var byImg = function () {
+      if (!window.URL || !window.URL.createObjectURL) { raw(); return; }
+      var u = window.URL.createObjectURL(file);
+      var im = new Image();
+      im.onload = function () {
+        draw(im, im.naturalWidth, im.naturalHeight);
+        window.URL.revokeObjectURL(u);
+      };
+      im.onerror = function () { window.URL.revokeObjectURL(u); done(null, 0); };
+      im.src = u;
+    };
+    /* 优先走 createImageBitmap 的 imageOrientation，让浏览器在解码阶段按 EXIF 转正，
+       否则手机竖拍的照片会被画成横的 */
+    if (window.createImageBitmap) {
+      try {
+        window.createImageBitmap(file, { imageOrientation: 'from-image' })
+          .then(function (bmp) {
+            draw(bmp, bmp.width, bmp.height);
+            if (bmp.close) bmp.close();
+          }, function () { byImg(); });
+      } catch (e) { byImg(); }
+    } else {
+      byImg();
+    }
   }
   /* 材料条目结构：图位（height:28px/max-width:60px 由样式表决定）+ 文件名 + 大小 + ⋮ */
   function itemHTML(a) {
@@ -347,7 +411,8 @@
     });
   }
   function renderAttachments() {
-    /* 材料留空：「上传请假相关材料」整个板块在虚拟假条生成器里不显示 */
+    exportDirty = true;
+    /* 材料留空：上传请假相关材料 整块连同标题一起隐去，正文里不出现该板块 */
     var attachSection = document.getElementById('attach-section');
     if (attachSection) attachSection.style.display = materialEmpty ? 'none' : '';
     if (baseList) {
@@ -387,20 +452,23 @@
     if (pickBtn) pickBtn.style.display = materialEmpty ? 'none' : '';
   }
 
-  function flash(msg) {
-    var hint = document.getElementById('up-hint');
-    if (!hint) return;
-    if (!hint.getAttribute('data-origin')) hint.setAttribute('data-origin', hint.textContent);
-    hint.textContent = msg;
-    hint.style.color = '#d72222';
-    clearTimeout(flash.timer);
-    flash.timer = setTimeout(function () {
-      hint.textContent = hint.getAttribute('data-origin');
-      hint.style.color = '';
+  /* 全局轻提示：固定在页面底部，不依赖任何板块是否可见。
+     原来只写 #up-hint，而它在查看流程页里，别的页出错时用户根本看不到 */
+  var toastEl = null, toastTimer = 0;
+  function toast(msg, bad) {
+    if (!toastEl) toastEl = document.getElementById('toast');
+    if (!toastEl || !msg) return;
+    toastEl.textContent = msg;
+    toastEl.style.color = bad ? '#ffdcdc' : '#fff';
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.classList.remove('on');
     }, 2600);
   }
+  function flash(msg) { toast(msg, true); }
 
-  /* 「材料留空」：切换后正文里只保留板块标题，不显示任何材料条目 */
+  /* 材料留空：切换后正文里整块隐去，连板块标题一起，不留空标题 */
   if (emptyBtn) {
     emptyBtn.addEventListener('click', function (ev) {
       ev.preventDefault();
@@ -414,24 +482,34 @@
   if (picker) {
     picker.addEventListener('change', function () {
       materialEmpty = false;
-      var files = Array.prototype.slice.call(picker.files || []);
-      files.forEach(function (file) {
+      var queue = Array.prototype.slice.call(picker.files || []);
+      /* 串行处理，保证多选时材料的先后顺序与选择顺序一致 */
+      var next = function () {
+        var file = queue.shift();
+        if (!file) return;
         if (!/^image\//.test(file.type)) {
-          flash('只演示图片，其他类型暂不支持（“' + file.name + '”已忽略）');
+          flash('只演示图片，其他类型暂不支持（' + file.name + ' 已忽略）');
+          next();
           return;
         }
-        var reader = new FileReader();
-        reader.onload = function (ev) {
-          uploads.push({
-            name: file.name,
-            size: fmtSize(file.size),
-            url: String(ev.target.result)
-          });
+        if (uploads.length >= PIC_LIMIT) {
+          flash('材料最多 ' + PIC_LIMIT + ' 张（' + file.name + ' 已忽略）');
+          next();
+          return;
+        }
+        compressPic(file, function (url, bytes) {
+          if (!url) {
+            flash('这张图片读不出来，可能格式不被支持（' + file.name + ' 已忽略）');
+            next();
+            return;
+          }
+          uploads.push({ name: file.name, size: fmtSize(bytes), url: url });
           renderAttachments();
           writeDraft();
-        };
-        reader.readAsDataURL(file);
-      });
+          next();
+        });
+      };
+      next();
       picker.value = '';
     });
   }
@@ -455,7 +533,7 @@
   }
 
   /* ---------- 导出图片 ---------- */
-  /* 导出对象固定是「虚拟假条生成器」视图：顶部导航栏 + 信息卡 + 正文，
+  /* 导出对象固定是 虚拟假条生成器 视图：顶部导航栏 + 信息卡 + 正文，
      不含底栏（底栏是固定定位的空容器，入图只会多一条灰带）。 */
   var EXPORT_BG = '#efeff4';
   var exportFmt = 'png';
@@ -590,7 +668,7 @@
     return !!(r && !r.ok && r.rtt >= 2900);
   }
 
-  /* 第四张折叠卡动态建在「关于工具」板块末尾，前三张保持静态不动 */
+  /* 第四张折叠卡动态建在 关于工具 板块末尾，前三张保持静态不动 */
   function buildUpdateCard() {
     var block = document.getElementById('block-about');
     if (!block) return null;
@@ -634,7 +712,7 @@
     return null;
   }
 
-  /* 镜像站用法是「前缀 + 完整 URL」；首选源本身就是 github 系时走直链 */
+  /* 镜像站用法是 前缀 + 完整 URL；首选源本身就是 github 系时走直链 */
   function apkUrlOf(remote, best) {
     if (!remote || !remote.app || !remote.app.apk) return '';
     var ver = remote.app.versionName || '';
@@ -647,10 +725,88 @@
     return 'https://' + host + '/' + direct;
   }
 
+  /* ---------- 环境能力自检 ----------
+     只做存在性 / 一次性探测，不真的发起导出或导入，避免出现奇怪的副作用 */
+  var envCache = null;
+  function collectEnv() {
+    var C = window.Capacitor;
+    var P = C && C.Plugins;
+    var native = !!(P && P.Filesystem && P.Share);
+    var a = document.createElement('a');
+    var canDownload = ('download' in a);
+    var canBlob = (typeof Blob === 'function') && (typeof URL !== 'undefined') &&
+      (typeof URL.createObjectURL === 'function');
+    var canWebShare = !!(navigator.canShare && navigator.share);
+    var canPickFile = (typeof File === 'function') && (typeof FileReader === 'function') &&
+      (typeof FileReader.prototype.readAsText === 'function');
+    var shot = !!(window.modernScreenshot && window.modernScreenshot.domToCanvas);
+    var canvasOk = false;
+    try {
+      /* 1x1 探测：确认画布能真正出图，不生成任何可见产物 */
+      var cv = document.createElement('canvas');
+      cv.width = 1;
+      cv.height = 1;
+      canvasOk = !!(cv.getContext && cv.getContext('2d')) &&
+        String(cv.toDataURL('image/png')).indexOf('data:image/png') === 0;
+    } catch (e) { canvasOk = false; }
+
+    var img = !!(shot && canvasOk);
+    var imgSave = false, imgHow = '';
+    var dataOut = false, dataHow = '';
+    if (native) {
+      imgSave = true;
+      imgHow = P.Media ? '相册' : '分享';
+      dataOut = true;
+      dataHow = '文件';
+    } else {
+      if (canDownload) { imgSave = true; imgHow = '下载'; }
+      else if (isIOS() && canWebShare) { imgSave = true; imgHow = '分享'; }
+      if (canBlob && canDownload) { dataOut = true; dataHow = '下载'; }
+    }
+    var dataIn = canPickFile;
+
+    var bad = 0;
+    if (!img) bad++;
+    if (!imgSave) bad++;
+    if (!dataOut) bad++;
+    if (!dataIn) bad++;
+
+    return {
+      img: img, imgSave: imgSave, imgHow: imgHow,
+      dataOut: dataOut, dataHow: dataHow, dataIn: dataIn, bad: bad
+    };
+  }
+  function envRowsFor(body) {
+    var c = envCache || collectEnv();
+    body.appendChild(updateRow('环境能力', c.bad ? (c.bad + ' 项不支持') : '全部可用',
+      c.bad ? 'is-bad' : 'is-ok'));
+    body.appendChild(updateRow('图片生成', c.img ? '可' : '不可', c.img ? 'is-ok' : 'is-bad'));
+    body.appendChild(updateRow('图片保存',
+      c.imgSave ? ('可（' + c.imgHow + '）') : '不可', c.imgSave ? 'is-ok' : 'is-bad'));
+    body.appendChild(updateRow('数据导出',
+      c.dataOut ? ('可（' + c.dataHow + '）') : '不可', c.dataOut ? 'is-ok' : 'is-bad'));
+    body.appendChild(updateRow('数据导入', c.dataIn ? '可' : '不可', c.dataIn ? 'is-ok' : 'is-bad'));
+  }
+  /* 缺能力时给一次明确提示，别让用户在一片无反应里猜 */
+  function runEnvWarn() {
+    var c = envCache;
+    if (!c || !c.bad) return;
+    var missing = [];
+    if (!c.img) missing.push('图片生成');
+    if (!c.imgSave) missing.push('图片保存');
+    if (!c.dataOut) missing.push('数据导出');
+    if (!c.dataIn) missing.push('数据导入');
+    toast('当前环境缺少：' + missing.join('、') + '，详情见 关于工具', true);
+  }
+
   function renderUpdate(st) {
     var body = document.getElementById('update-body');
     if (!body) return;
     body.innerHTML = '';
+    /* 每次重渲染回到非静默态，进度区重新从 0% 摆出来 */
+    updateSilent = false;
+    updateState = '';
+    pendingApk = '';
     st = st || {};
     var raw = st.raw || [];
     var best = st.best || null;
@@ -700,6 +856,9 @@
       }
     }
 
+    /* 版本信息之后紧跟环境能力，正好是 检测完版本再看环境 的顺序 */
+    envRowsFor(body);
+
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'up-btn';
@@ -709,12 +868,36 @@
 
     if (newer && window.Capacitor && window.Capacitor.Plugins &&
         window.Capacitor.Plugins.FileOpener) {
+      /* 进度区先摆出来（0%），下载时才动；也可以随时转后台更新 */
+      var prog = document.createElement('div');
+      prog.className = 'up-prog';
+      prog.id = 'update-progress';
+      var bar = document.createElement('div');
+      bar.className = 'up-prog-bar';
+      var fill = document.createElement('i');
+      fill.id = 'update-fill';
+      bar.appendChild(fill);
+      var pctEl = document.createElement('span');
+      pctEl.className = 'up-prog-pct';
+      pctEl.id = 'update-pct';
+      pctEl.textContent = '0%';
+      prog.appendChild(bar);
+      prog.appendChild(pctEl);
+      body.appendChild(prog);
+
       var dl = document.createElement('button');
       dl.type = 'button';
       dl.className = 'up-btn primary';
       dl.id = 'btn-update-install';
       dl.textContent = '下载并安装 ' + upVer;
       body.appendChild(dl);
+
+      var bg = document.createElement('button');
+      bg.type = 'button';
+      bg.className = 'up-btn';
+      bg.id = 'btn-update-bg';
+      bg.textContent = '后台更新';
+      body.appendChild(bg);
     }
   }
 
@@ -757,23 +940,51 @@
   }
 
   /* 下载用 Filesystem，不走 fetch：大文件走 fetch 会把整个 APK 读进内存 */
+  var updateSilent = false;   /* 用户点了后台更新：不显示进度，也不自动拉起安装器 */
+  var updateState = '';       /* '' | 'downloading' | 'ready' */
+  var pendingApk = '';
   function downloadAndInstall(P, st) {
-    var btn = document.getElementById('btn-update-install');
+    if (updateState === 'downloading') return;
     var url = apkUrlOf(st.remote, st.best);
-    if (!url) return;
+    if (!url) {
+      toast('拿不到下载地址，请稍后再试', true);
+      return;
+    }
+    var btn = document.getElementById('btn-update-install');
+    var prog = document.getElementById('update-progress');
+    var fill = document.getElementById('update-fill');
+    var pctEl = document.getElementById('update-pct');
     var fname = 'update-' + (st.remote.app.versionName || 'new') + '.apk';
-    if (btn) { btn.disabled = true; btn.textContent = '正在下载…'; }
+    updateState = 'downloading';
+    if (prog && !updateSilent) prog.style.display = 'flex';
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = updateSilent ? '正在后台下载…' : '正在下载 0%';
+    }
     P.Filesystem.downloadFile({
       url: url,
       path: 'update/' + fname,
       directory: 'CACHE',
       recursive: true,
       progress: function (p) {
-        if (!btn || !p || !p.contentLength) return;
-        var pc = Math.round((p.bytes * 100) / p.contentLength);
-        btn.textContent = '正在下载 ' + pc + '%';
+        if (!p || !p.contentLength) return;
+        if (updateState !== 'downloading') return;   /* 已完成就别再往前改文案 */
+        var pc = Math.min(100, Math.max(0, Math.round((p.bytes * 100) / p.contentLength)));
+        if (fill) fill.style.width = pc + '%';
+        if (pctEl) pctEl.textContent = pc + '%';
+        if (btn && !updateSilent) btn.textContent = '正在下载 ' + pc + '%';
       }
     }).then(function (res) {
+      updateState = 'ready';
+      pendingApk = res.path;
+      if (fill) fill.style.width = '100%';
+      if (pctEl) pctEl.textContent = '100%';
+      /* 后台模式不抢前台，等用户自己点安装 */
+      if (updateSilent) {
+        if (btn) { btn.disabled = false; btn.textContent = '安装新版本'; }
+        toast('新版本已下载，点安装新版本完成安装');
+        return null;
+      }
       if (btn) btn.textContent = '正在打开安装器…';
       return P.FileOpener.open({
         filePath: res.path,
@@ -781,9 +992,14 @@
         openWithDefault: true
       });
     }).then(function () {
+      if (updateSilent) return;
       if (btn) { btn.disabled = false; btn.textContent = '下载并安装'; }
+      toast('安装器已打开');
     }).catch(function () {
+      updateState = '';
+      pendingApk = '';
       if (btn) { btn.disabled = false; btn.textContent = '下载失败，重试'; }
+      toast('下载失败，请检查网络后重试', true);
     });
   }
 
@@ -798,10 +1014,30 @@
       if (!t.disabled) checkUpdate();
     } else if (t.id === 'btn-update-install') {
       ev.preventDefault();
-      if (!t.disabled) {
-        var P = window.Capacitor && window.Capacitor.Plugins;
-        var cached = readUpdateCache();
-        if (P && cached) downloadAndInstall(P, cached);
+      if (t.disabled) return;
+      var P = window.Capacitor && window.Capacitor.Plugins;
+      /* 后台模式下载完成后按钮变成安装新版本，直接用它存好的路径 */
+      if (updateState === 'ready' && pendingApk && P && P.FileOpener) {
+        P.FileOpener.open({
+          filePath: pendingApk,
+          contentType: 'application/vnd.android.package-archive',
+          openWithDefault: true
+        }).catch(function () { toast('无法打开安装器', true); });
+        return;
+      }
+      var cached = readUpdateCache();
+      if (P && cached) downloadAndInstall(P, cached);
+    } else if (t.id === 'btn-update-bg') {
+      ev.preventDefault();
+      var progEl = document.getElementById('update-progress');
+      if (progEl) progEl.style.display = 'none';
+      updateSilent = true;
+      toast('已转为后台更新，下载完成后再提示');
+      /* 还没开跑的话，这一下直接开始，不必再点第二次 */
+      if (updateState === '') {
+        var Pb = window.Capacitor && window.Capacitor.Plugins;
+        var cb = readUpdateCache();
+        if (Pb && cb) downloadAndInstall(Pb, cb);
       }
     }
   });
@@ -838,6 +1074,9 @@
       var d = dc.cloneNode(true);
       d.style.setProperty('padding-bottom', '0', 'important');   /* 同上，原值用来避让底栏 */
       d.style.display = 'block';       /* 同上 */
+      /* 底部那条固定空栏在原页里用来避让底栏，跟着正文克隆进来会在成图底部留一条灰带 */
+      var rd = d.querySelector('#read');
+      if (rd && rd.parentNode) rd.parentNode.removeChild(rd);
       wrap.appendChild(d);
     }
     var imgs = wrap.getElementsByTagName('img');
@@ -850,7 +1089,7 @@
   }
   /* 设备画布有上限（iOS 单边 4096、面积约 1600 万像素），超出会整张失败，
      所以按内容实际尺寸先裁一下倍率，宁可小一点也不出错 */
-  /* 像素预算：按设备内存估一个「面积」上限（像素²），超了就降倍率。
+  /* 像素预算：按设备内存估一个 面积 上限（像素²），超了就降倍率。
      注意 maximumCanvasSize 比的是边长，不是面积，别把预算塞那儿 */
   function pixelBudget() {
     var gb = navigator.deviceMemory || 0;
@@ -917,6 +1156,21 @@
         throw err;
       });
   }
+  /* 导出预览的调度：防抖 + 单飞。genSeq 只丢弃过期产物，不阻止旧任务继续栅格化，
+     多个大画布同时存在会顶到设备的内存上限 */
+  var genTimer = 0, genBusy = false, genDirty = false;
+  function runPreview() {
+    if (genBusy) { genDirty = true; return; }
+    genBusy = true;
+    genPreview().then(function () {
+      genBusy = false;
+      if (genDirty) { genDirty = false; runPreview(); }
+    }, function () { genBusy = false; });
+  }
+  function schedulePreview() {
+    clearTimeout(genTimer);
+    genTimer = setTimeout(runPreview, 300);
+  }
   function genPreview() {
     var seq = ++genSeq;
     setCap('正在生成…');
@@ -925,6 +1179,7 @@
     return makeExport().then(function (res) {
       if (seq !== genSeq) return;      /* 已有更新的请求，丢弃这次的产物 */
       exportData = res;
+      exportDirty = false;
       if (qrBox) {
         qrBox.innerHTML = '';
         var img = document.createElement('img');
@@ -954,7 +1209,7 @@
   function stampName() {
     var d = new Date();
     var p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return '虚拟假条生成器_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
+    return '虚拟假条_' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) +
       '-' + p(d.getHours()) + p(d.getMinutes()) +
       (exportFmt === 'jpg' ? '.jpg' : '.png');
   }
@@ -963,6 +1218,175 @@
     return /iPad|iPhone|iPod/.test(nav.userAgent || '') ||
       ((nav.platform === 'MacIntel') && nav.maxTouchPoints > 1);
   }
+
+  /* ---------- 导出与导入：数据文件 ---------- */
+  var DATA_KIND = 'leave-slip-draft';
+  var DATA_SCHEMA = 1;
+  /* 固定值或已锁死的字段不参与 已填 统计，只统计用户动手填的那些 */
+  var FIXED_FIELDS = { title: 1, sex: 1, reviewerSex: 1, role: 1, statusText: 1, parentKnow: 1 };
+  var dataOutBtn = document.getElementById('btn-data-out');
+  var dataFileEl = document.getElementById('data-file');
+  var dataCountEl = document.getElementById('data-count');
+  var dataCapEl = document.getElementById('data-cap');
+  var dataInCapEl = document.getElementById('in-cap');
+
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function dataFieldTotal() {
+    var n = 0, k;
+    for (k in DEFAULTS) if (!FIXED_FIELDS[k]) n++;
+    return n;
+  }
+  function filledCount() {
+    var n = 0, k, v;
+    for (k in DEFAULTS) {
+      if (FIXED_FIELDS[k]) continue;
+      v = state[k];
+      if (String(v == null ? '' : v).length) n++;
+    }
+    return n;
+  }
+  function refreshDataPanel() {
+    if (dataCountEl) dataCountEl.value = filledCount() + ' 项 / 共 ' + dataFieldTotal() + ' 项';
+  }
+  function setDataCap(el, msg, bad) {
+    if (!el) return;
+    el.textContent = msg;
+    el.style.color = bad ? '#d72222' : '';
+  }
+  function dataStampName() {
+    var d = new Date();
+    return '虚拟假条_' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) +
+      '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.json';
+  }
+  function dataJson() {
+    var d = new Date();
+    return JSON.stringify({
+      kind: DATA_KIND,
+      schema: DATA_SCHEMA,
+      exportedAt: d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) +
+        'T' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()),
+      data: {
+        state: state,
+        materialEmpty: materialEmpty,
+        freeMode: freeMode,
+        freeReason: freeReason
+      }
+    }, null, 2);
+  }
+  function saveDataFile() {
+    var text = dataJson();
+    var name = dataStampName();
+    var C = window.Capacitor;
+    var P = C && C.Plugins;
+    /* 壳端写进 CACHE 再交给系统分享，网页端直接生成 Blob 下载 */
+    if (P && P.Filesystem && P.Share) {
+      /* 分享面板在个别系统版本上被拉起后不回调，用兜底定时器避免界面停在 正在导出 */
+      var settled = false;
+      var timer = 0;
+      var done = function (msg, bad) {
+        if (settled) return;
+        settled = true;
+        if (timer) { clearTimeout(timer); timer = 0; }
+        setDataCap(dataCapEl, msg, bad);
+      };
+      setDataCap(dataCapEl, '正在导出…');
+      timer = setTimeout(function () {
+        timer = 0;
+        done('已生成 ' + name + '，请在系统分享面板中保存');
+      }, 5000);
+      var b64 = btoa(unescape(encodeURIComponent(text)));
+      P.Filesystem.writeFile({ path: 'share/' + name, data: b64, directory: 'CACHE', recursive: true })
+        .then(function (res) {
+          return P.Share.share({ title: '虚拟假条生成器', url: res.uri, dialogTitle: '导出数据文件' });
+        })
+        .then(function () { done('已导出 ' + name); })
+        .catch(function () { done('导出失败，请重试', true); });
+      return;
+    }
+    try {
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+      setDataCap(dataCapEl, '已导出 ' + name);
+    } catch (e) {
+      setDataCap(dataCapEl, '导出失败，请重试', true);
+    }
+  }
+  /* 导入时逐字段按 DEFAULTS 的类型过滤，多余键与类型不符的键一律丢掉 */
+  function applyImported(obj) {
+    var src = obj && obj.data && obj.data.state;
+    if (!src || typeof src !== 'object') throw new Error('文件里没有表单数据');
+    var st = {}, k;
+    for (k in DEFAULTS) {
+      if (!Object.prototype.hasOwnProperty.call(src, k)) continue;
+      if (typeof src[k] !== typeof DEFAULTS[k]) continue;
+      st[k] = src[k];
+    }
+    var keep = JSON.parse(JSON.stringify(DEFAULTS));
+    for (k in keep) {
+      if (Object.prototype.hasOwnProperty.call(st, k)) keep[k] = st[k];
+    }
+    keep.parentKnow = '是';
+    state = keep;
+    var d = obj.data;
+    materialEmpty = (typeof d.materialEmpty === 'boolean') ? d.materialEmpty : false;
+    freeMode = (typeof d.freeMode === 'boolean') ? d.freeMode : false;
+    freeReason = (typeof d.freeReason === 'string') ? d.freeReason : '';
+    uploads = [];
+    fillInputs();
+    renderBase();
+    renderAttachments();
+    renderReasonCard();
+    writeDraft();
+    refreshDataPanel();
+    toast('已导入表单数据，已选图片按新数据清空');
+  }
+  if (dataOutBtn) {
+    dataOutBtn.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      saveDataFile();
+    });
+  }
+  /* 选择文件由 label 的 for 原生触发，脚本不再代点，壳端文件选择器才稳 */
+  if (dataFileEl) {
+    dataFileEl.addEventListener('change', function () {
+      var f = (dataFileEl.files || [])[0];
+      if (!f) return;
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var obj = null;
+        try {
+          obj = JSON.parse(String(ev.target.result || ''));
+        } catch (e) {
+          setDataCap(dataInCapEl, '导入失败：文件不是有效的 JSON', true);
+          return;
+        }
+        if (!obj || obj.kind !== DATA_KIND) {
+          setDataCap(dataInCapEl, '导入失败：不是本工具导出的数据文件', true);
+          return;
+        }
+        if (!window.confirm('导入会覆盖当前已填写的内容，确定继续？')) {
+          setDataCap(dataInCapEl, '已取消导入');
+          return;
+        }
+        try {
+          applyImported(obj);
+          setDataCap(dataInCapEl, '已导入，当前已填 ' + filledCount() + ' 项');
+        } catch (err) {
+          setDataCap(dataInCapEl, '导入失败：' + ((err && err.message) || '文件内容不完整'), true);
+        }
+      };
+      reader.readAsText(f);
+      dataFileEl.value = '';
+    });
+  }
+
   /* ---------- 壳端保存：相册 → 分享 ---------- */
   var ALBUM = '虚拟假条';
 
@@ -1037,17 +1461,17 @@
     function fallback() {
       shareFromCache(P, name)
         .then(function () { done('已打开系统分享'); })
-        .catch(function () { done('保存失败，请重试'); });
+        .catch(function () { done('保存失败，请重试', true); });
     }
     if (!P.Media) { fallback(); return; }
     if (qrSave) qrSave.disabled = true;
     setCap('正在存入相册…');
     timer = setTimeout(function () {
       timer = 0;
-      done('已存入相册「' + ALBUM + '」，请到相册查看');
+      done('已存入相册 ' + ALBUM + '，请到相册查看');
     }, 4000);
     saveToAlbum(P, name)
-      .then(function () { done('已存入相册「' + ALBUM + '」'); })
+      .then(function () { done('已存入相册 ' + ALBUM); })
       .catch(function () { fallback(); });
   }
 
@@ -1081,12 +1505,32 @@
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         var file = new File([new Blob([bytes], { type: mime })], name, { type: mime });
         if (navigator.canShare({ files: [file] })) {
-          navigator.share({ files: [file], title: '虚拟假条生成器' });
+          navigator.share({ files: [file], title: '虚拟假条生成器' })
+            .then(function () {
+              setCap('已发送到系统分享');
+              toast('已发送到系统分享');
+            })
+            .catch(function () {
+              setCap('分享未完成');
+              toast('分享未完成，可长按图片另存', true);
+            });
           return;
         }
       } catch (e) { /* 落到下载分支 */ }
     }
     var a = document.createElement('a');
+    /* 部分内置浏览器没有 download 属性，点了会静默什么也不发生，先探一下 */
+    if (!('download' in a)) {
+      var w = window.open(exportData.url, '_blank');
+      if (w) {
+        setCap('已在新窗口打开图片');
+        toast('已在新窗口打开图片，请长按或右键保存');
+      } else {
+        setCap('当前浏览器不支持保存图片');
+        toast('当前浏览器不支持保存图片，请换用系统浏览器打开', true);
+      }
+      return;
+    }
     a.href = exportData.url;
     a.download = name;
     a.style.display = 'none';
@@ -1095,6 +1539,9 @@
     setTimeout(function () {
       if (a.parentNode) a.parentNode.removeChild(a);
     }, 100);
+    /* 浏览器不会回调下载结果，只能明确告知已投递并带上文件名，方便去下载列表核对 */
+    setCap('已投递下载 ' + name);
+    toast('已开始下载 ' + name + '，若未见文件请到下载列表查看');
   }
 
   (function bindExport() {
@@ -1114,7 +1561,7 @@
           for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('on', btns[k] === btn);
           onPick(btn);
           writeDraft();
-          genPreview();
+          schedulePreview();
         });
       };
       for (var i = 0; i < btns.length; i++) bindOne(btns[i]);
@@ -1134,7 +1581,7 @@
     bindSeg('qr-scale', function (btn) {
       exportScale = parseInt(btn.getAttribute('data-scale'), 10) || 2;
     });
-    if (qrGen) qrGen.addEventListener('click', genPreview);
+    if (qrGen) qrGen.addEventListener('click', runPreview);
     if (qrSave) qrSave.addEventListener('click', saveImage);
     if (qrSave) qrSave.disabled = true;
   })();
@@ -1191,6 +1638,8 @@
   for (sk in srcState) {
     if (Object.prototype.hasOwnProperty.call(srcState, sk)) state[sk] = srcState[sk];
   }
+  /* 家长知情固定为 是 并锁死：老草稿里的空值或 否 一律归一，否则会锁在一个与正文句子矛盾的值上 */
+  state.parentKnow = '是';
   if (typeof saved.materialEmpty === 'boolean') materialEmpty = saved.materialEmpty;
   if (typeof saved.freeMode === 'boolean') freeMode = saved.freeMode;
   if (typeof saved.freeReason === 'string') freeReason = saved.freeReason;
@@ -1207,14 +1656,17 @@
   });
   fillAbout();
   show(currentView());
-  if (currentView() === 'qr') genPreview();
+  if (currentView() === 'qr') runPreview();
 
   var capP = window.Capacitor && window.Capacitor.Plugins;
   if (capP && capP.Filesystem) cleanShareCache(capP);
 
   buildUpdateCard();
+  /* 能力自检先算好，renderUpdate 一渲染就能带上；不联网、不产生任何导出动作 */
+  envCache = collectEnv();
   var uc = readUpdateCache();
   renderUpdate(uc || { at: 0, raw: [], best: null, remote: null });
+  runEnvWarn();
 
   /* 移动端被切后台时不走 unload，靠这一条兜底；
      桌面按 F5 时它不触发，所以状态位变更处都当场写 */

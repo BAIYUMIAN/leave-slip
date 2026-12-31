@@ -9,7 +9,7 @@
   var FILE = 'version.json';
   var TIMEOUT = 3000;
 
-  /* 镜像统一用法是「前缀 + 斜杠 + 完整原始地址」，内层协议不能省：
+  /* 镜像统一用法是 前缀 + 斜杠 + 完整原始地址，内层协议不能省：
        前缀/BAIYUMIAN/leave-slip/main/version.json  →  一律 404
      两种可用的原始地址形态，按各站实测分别登记：
        ghraw —— 前缀/https://github.com/<repo>/raw/<branch>/<file>
@@ -85,7 +85,7 @@
   }
 
   /* 单次请求：壳端走 CapacitorHttp 绕开 CORS，其余走 fetch。
-     带上 HTTP 状态码，供界面区分「文件没发布」与「线路不通」 */
+     带上 HTTP 状态码，供界面区分 文件没发布 与 线路不通 */
   function request(url) {
     var C = window.Capacitor;
     var http = C && C.Plugins && C.Plugins.CapacitorHttp;
@@ -208,7 +208,7 @@
     return best;
   }
 
-  /* 与 probeAll 并列：保留失败项，供「连通性与更新」卡逐行展示。
+  /* 与 probeAll 并列：保留失败项，供 连通性与更新 卡逐行展示。
      probeAll 会丢掉失败项只用来选优，这里一条不少，字段与 probeOne 返回一致 */
   function probeRaw(list) {
     var src = list || buildSources();

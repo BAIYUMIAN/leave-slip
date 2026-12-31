@@ -26,7 +26,8 @@ body.in-app .view-pane{top:calc(50px + var(--status-bar-h,0px))}
 .set-row>label.req:after{content:"*";color:#e64340;margin-left:2px}
 .set-row>.ctl{flex:1;min-width:0}
 .set-row input,.set-row select,.set-row textarea{width:100%;box-sizing:border-box;font-size:14px;color:#333;border:1px solid #e5e5e5;border-radius:4px;padding:4px 6px;background:#fff;font-family:inherit;outline:none}
-.set-row input[readonly]{background:#f7f7fa;color:#999}
+.set-row input[readonly],.set-row select[disabled]{background:#f7f7fa;color:#999;opacity:1}
+.set-row select[disabled]{-webkit-text-fill-color:#999}
 .set-row input:focus,.set-row select:focus,.set-row textarea:focus{border-color:#2FA1DB}
 
 .set-upload{display:block;margin:0 15px 10px;padding:11px 0;text-align:center;font-size:15px;color:#2FA1DB;background:#fff;border:1px dashed #b9dcf0;border-radius:6px}
@@ -44,7 +45,7 @@ body.in-app .view-pane{top:calc(50px + var(--status-bar-h,0px))}
 .reason-card{padding:12px 14px;font-size:14px;line-height:1.75;color:#333;word-break:break-all}
 .reason-card .ph{color:#c4c8cf}
 
-/* 「材料留空」按钮：与选择图片同款；处于留空态时给一个轻高亮 */
+/* 材料留空 按钮：与选择图片同款；处于留空态时给一个轻高亮 */
 .set-upload.on{border-style:solid;border-color:#2FA1DB;background:#f2fafe}
 /* 预览卡在“无材料”时的占位行 */
 .att-empty{padding:12px 14px;font-size:13px;color:#999}
@@ -90,3 +91,10 @@ body.in-app .view-pane{top:calc(50px + var(--status-bar-h,0px))}
 .qr-actions .btn-line:last-child{margin-right:0}
 .qr-actions .btn-line.primary{background:#2FA1DB;border-color:#2FA1DB;color:#fff}
 .qr-actions .btn-line[disabled]{opacity:.5}
+/* 全局轻提示：固定在底部，不依赖任何板块是否可见 */
+.toast{position:fixed;left:50%;bottom:76px;z-index:99;max-width:78%;padding:9px 14px;border-radius:8px;background:rgba(38,38,38,.88);color:#fff;font-size:13px;line-height:1.55;text-align:center;opacity:0;transform:translate(-50%,8px);transition:opacity .18s ease,transform .18s ease;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.up-prog{display:flex;align-items:center;gap:8px;margin-top:12px}
+.up-prog-bar{flex:1;height:6px;background:#ececec;border-radius:3px;overflow:hidden}
+.up-prog-bar i{display:block;height:100%;width:0;background:#2FA1DB;transition:width .2s linear}
+.up-prog-pct{min-width:36px;font-size:12px;color:#666;text-align:right;font-variant-numeric:tabular-nums}

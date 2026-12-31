@@ -146,7 +146,7 @@
  <div class="set-row"><label class="req">手机号码</label><div class="ctl"><input data-bind="phone" type="tel"></div></div>
  <div class="set-row"><label class="req">是否因病</label><div class="ctl"><select data-bind="sick"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
  <div class="set-row"><label>主要症状</label><div class="ctl"><input data-bind="symptom" type="text"></div></div>
- <div class="set-row"><label>是否就诊</label><div class="ctl"><select data-bind="visited"><option value="">（空）</option><option>是</option><option>否</option></select></div></div>
+ <div class="set-row"><label>是否就诊</label><div class="ctl"><select data-bind="visited"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
  <div class="set-row"><label>就诊医院</label><div class="ctl"><input data-bind="hospital" type="text"></div></div>
  <div class="set-row"><label>诊断结果</label><div class="ctl"><input data-bind="diagnosis" type="text"></div></div>
  <div class="set-row"><label class="req">请假开始</label><div class="ctl"><input data-bind="start" type="datetime-local" step="60"></div></div>
@@ -158,7 +158,7 @@
  <div class="set-row"><label class="req">前往地点</label><div class="ctl"><input data-bind="dest" type="text"></div></div>
  <div class="set-row"><label>往返交通</label><div class="ctl"><input data-bind="traffic" type="text"></div></div>
  <div class="set-row"><label class="req">是否离校</label><div class="ctl"><select data-bind="leave"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
- <div class="set-row"><label class="req">家长是否知情</label><div class="ctl"><select data-bind="parentKnow"><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
+ <div class="set-row"><label class="req">家长是否知情</label><div class="ctl"><select data-bind="parentKnow" disabled><option value="">（未选择）</option><option>是</option><option>否</option></select></div></div>
  <div class="set-row"><label class="req">家长联系方式</label><div class="ctl"><input data-bind="parentPhone" type="tel"></div></div>
  </div>
  </div>
@@ -181,7 +181,7 @@
  </div>
  <label class="set-upload" for="file-input">选择图片</label>
  <input id="file-input" type="file" accept="image/*" multiple style="display:none">
- <a class="set-upload" id="btn-empty-mat" title="再次点击可恢复材料显示">材料留空</a>
+ <a class="set-upload" id="btn-empty-mat" title="暂时隐去材料区，已选图片不会丢失">材料留空</a>
  </div>
 
  <div id="block-reset" class="set-block">
@@ -217,16 +217,16 @@
  </div>
  <div id="block-about" class="set-block">
  <div class="pane-title">关于工具</div>
- <p class="set-hint">请阅读以下说明，因违规使用产生的后果自负</p>
+ <p class="set-hint">以下为使用说明与工具信息，因违规使用产生的后果自负</p>
  <details class="disclaimer">
  <summary>免责声明</summary>
  <div class="disclaimer-body">
  <p class="d-title">一、项目性质</p>
- <p>本页面是一份仿照高校学生请假审批系统界面制作的<strong>虚拟请假条生成器</strong>，仅供架空世界观设定、原创角色（OC）创作与个人学习演示使用。页面所还原的仅是「校园请假单」这一文本样式的书写面貌，不指向任何真实机构的业务流程。</p>
+ <p>本页面是一份仿照高校学生请假审批系统界面制作的<strong>虚拟假条生成器</strong>，仅供架空世界观设定、原创角色（OC）创作与个人学习演示使用。页面所还原的仅是 校园请假单 这一文本样式的书写面貌，不指向任何真实机构的业务流程。</p>
  <p class="d-title">二、非官方声明</p>
  <p>本页面与任何高校、教育行政部门、企业及其关联机构均无隶属、授权、代理或合作关系。页面中的校名、院系、班级、姓名、学号、联系方式等一切字段均为虚构占位，与真实个人或组织无关。</p>
  <p class="d-title">三、数据处理</p>
- <p>页面为纯本地演示，不接入任何机构系统接口，数据不在任何云端存储，全部只留在本机。所填内容与导出设置仅保存在本机，不会离开这台设备；选择的本地图片只用于当前预览，不作持久保存。「清空缓存」可一次性清除本机保存的全部内容。</p>
+ <p>页面为纯本地演示，不接入任何机构系统接口，数据不在任何云端存储，全部只留在本机。所填内容与导出设置仅保存在本机，不会离开这台设备，仅在你主动导出并分享时，文件才会离开本机，导出文件不含已选图片；选择的本地图片只用于当前预览，不作持久保存。清空缓存 可一次性清除本机保存的全部内容。</p>
  <p class="d-title">四、使用边界</p>
  <p>本页面不得用于伪造、变造真实机构的证明文件，不得用于冒充身份、欺骗他人、规避管理或任何违法违规用途。使用者应自行承担其使用行为产生的一切后果。</p>
  <p class="d-title">五、效力说明</p>
@@ -239,10 +239,10 @@
  <details class="disclaimer">
  <summary>使用指引</summary>
  <div class="disclaimer-body">
- <p>本页是纯本地演示，不需要注册也能用。带星号的字段为必填项，没填的内容在正文里以灰色下划线占位显示。</p>
- <p>填写的内容会自动保存在本机浏览器，刷新或关闭页面后再打开仍在；想从头开始，点表单预览页最下方的「清空缓存」。已经选好的图片只在当前页面预览，不会被保存，刷新后需要重新选择。</p>
- <p>「请假相关材料」里的「材料留空」只是把成品页中的材料部分暂时隐去，不影响已填内容和已选图片，再点「恢复材料」就原样回来。</p>
- <p>导出图片包含顶部导航栏与正文，不含底栏；内容不足一屏时按所选比例补底色。手机上如果浏览器不支持直接下载，会改为调用系统分享。</p>
+ <p>本页是纯本地演示，不需要注册也能用。带星号的字段为必填项，没填的字段在正文里只显示字段名，不显示值；请假时长、用时这类自动算出的字段显示为横杠。</p>
+ <p>填写的内容会自动保存在本机浏览器，刷新或关闭页面后再打开仍在；想从头开始，点表单预览页最下方的 清空缓存。已经选好的图片只在当前页面预览，不会被保存，刷新后需要重新选择。</p>
+ <p>请假相关材料 里的 材料留空 只是把成品页中的材料部分暂时隐去，不影响已填内容和已选图片，再点 恢复材料 就原样回来。</p>
+ <p>导出图片包含顶部导航栏与正文，不含底栏；内容不足一屏时按所选比例补底色。App 里保存会先存入系统相册的 虚拟假条 相簿；网页端优先直接下载，iOS 在支持时改走系统分享，都不支持时在新窗口打开图片。</p>
  </div>
  </details>
  <details class="disclaimer">
@@ -254,7 +254,7 @@
 <div id=page-qr class="view-pane">
  <div id="block-export" class="set-block">
  <div class="pane-title">导出图片</div>
- <p class=set-hint>把「虚拟假条生成器」整页导出为一张图片，含顶部导航栏</p>
+ <p class=set-hint>受移动端设备内存限制，导出图片存在像素上限，超出时会自动降低清晰度</p>
  <div class=set-card>
  <div class=set-row><label>图片格式</label><div class=ctl><div class=seg id=qr-fmt><button type=button class=on data-fmt=png>PNG</button><button type=button data-fmt=jpg>JPG</button></div></div></div>
  <div class=set-row><label>设备屏幕</label><div class=ctl><div class=seg id=qr-dev><button type=button class=on data-w=390>手机 390</button><button type=button data-w=430>大屏 430</button><button type=button data-w=768>平板 768</button></div></div></div>
@@ -271,11 +271,30 @@
  <button type=button class=btn-line id=qr-gen>重新生成</button>
  <button type="button" class="btn-line primary" id=qr-save>保存图片</button>
  </div>
- <p class=set-hint>导出范围为「虚拟假条生成器」整页，不含底栏；内容不足一屏时按所选比例补底色</p>
+ </div>
+</div>
+<!-- ===== View: 导出与导入 ===== -->
+<div id="page-data" class="view-pane" style="display:none">
+ <div id="block-data-out" class="set-block">
+ <div class="pane-title">导出数据</div>
+ <p class="set-hint">将填写字段导出为 JSON 文件，可留作备份或发送他人导入（不含图片）</p>
+ <div class="set-card">
+ <div class="set-row"><label>已填字段</label><div class="ctl"><input type="text" id="data-count" readonly></div></div>
+ </div>
+ <a class="set-upload" id="btn-data-out">导出为文件</a>
+ <p class="set-hint" id="data-cap">尚未导出</p>
+ </div>
+ <div id="block-data-in" class="set-block">
+ <div class="pane-title">导入数据</div>
+ <p class="set-hint">选择本工具导出的 JSON 文件，用它覆盖当前填写的内容</p>
+ <label class="set-upload" for="data-file">选择文件</label>
+ <input id="data-file" type="file" accept=".json,application/json,text/plain,application/octet-stream" style="display:none">
+ <p class="set-hint" id="in-cap">尚未导入</p>
  </div>
 </div>
 
 </div>
+<div id="toast" class="toast" role="status"></div>
 <script src="js/vendor/modern-screenshot.js"></script>
 <script src="js/assets-inline.js"></script>
 <script src="js/build-info.js"></script>
