@@ -705,21 +705,95 @@
     return /iPad|iPhone|iPod/.test(nav.userAgent || '') ||
       ((nav.platform === 'MacIntel') && nav.maxTouchPoints > 1);
   }
+  /* ---------- 壳端保存：相册 → 分享 ---------- */
+  var ALBUM = '虚拟假条';
+
+  /* 相册 id 三级取法：先建；建失败回查列表；仍拿不到就退到第一个相册 */
+  function ensureAlbum(Media) {
+    function pick(list) {
+      var i, it;
+      if (!list) return '';
+      for (i = 0; i < list.length; i++) {
+        it = list[i];
+        if (!it) continue;
+        if (it.identifier === ALBUM || it.name === ALBUM) return it.identifier || it.name || '';
+      }
+      if (list.length) {
+        it = list[0];
+        return (it && (it.identifier || it.name)) || '';
+      }
+      return '';
+    }
+    return Media.createAlbum({ name: ALBUM }).then(function (res) {
+      if (res && (res.identifier || res.name)) return res.identifier || res.name;
+      return Media.getAlbums().then(function (r) { return pick(r && r.albums); });
+    }).catch(function () {
+      return Media.getAlbums().then(function (r) { return pick(r && r.albums); })
+        .catch(function () { return ''; });
+    });
+  }
+
+  /* ① 存进相册：path 直接吃 data URI，fileName 在 Android 上不带扩展名 */
+  function saveToAlbum(P, name) {
+    return ensureAlbum(P.Media).then(function (albumId) {
+      return P.Media.savePhoto({
+        path: exportData.url,
+        albumIdentifier: albumId || '',
+        fileName: String(name).replace(/\.[^.]+$/, '')
+      });
+    });
+  }
+
+  /* ② 写进 CACHE 再交给系统分享 */
+  function shareFromCache(P, name) {
+    return P.Filesystem.writeFile({
+      path: 'share/' + name,
+      data: (exportData.url.split(',')[1]) || '',
+      directory: 'CACHE',
+      recursive: true
+    }).then(function (res) {
+      return P.Share.share({
+        title: '虚拟假条生成器',
+        url: res.uri,
+        dialogTitle: '保存或分享图片'
+      });
+    });
+  }
+
+  /* 结果就地写在导出页说明位，切走再由下次生成重置 */
+  function nativeSave(P, name) {
+    function done(msg) { setCap(msg); }
+    function fallback() {
+      shareFromCache(P, name)
+        .then(function () { done('已打开系统分享'); })
+        .catch(function () { done('保存失败，请重试'); });
+    }
+    if (!P.Media) { fallback(); return; }
+    saveToAlbum(P, name)
+      .then(function () { done('已存入相册「' + ALBUM + '」'); })
+      .catch(fallback);
+  }
+
+  /* 启动时清掉上回分享留下的临时文件；目录不存在时 rmdir 会 reject，吞掉即可 */
+  function cleanShareCache(P) {
+    if (!P || !P.Filesystem || typeof P.Filesystem.rmdir !== 'function') return;
+    try {
+      P.Filesystem.rmdir({ path: 'share', directory: 'CACHE', recursive: true })
+        .catch(function () {});
+    } catch (e) { /* 插件未就绪 */ }
+  }
   function saveImage() {
     if (!exportData) return;
     var name = stampName();
     var mime = exportFmt === 'jpg' ? 'image/jpeg' : 'image/png';
     /* 能力阶梯：① 存系统相册 → ② 写 CACHE 再系统分享 → ③ 浏览器文件分享 → ④ 下载。
-       ①② 只在壳端成立（需 Filesystem + Share），第 2 期接入；
-       albumIdentifier 在 Android 必填，fileName 仅 Android 且不带扩展名 */
+       ①② 只在壳端成立（需 Filesystem + Share） */
     var C = window.Capacitor;
     var P = C && C.Plugins;
     var native = !!(P && P.Filesystem && P.Share);
-    if (native && P.Media) {
-      /* ① 待第 2 期：createAlbum('虚拟假条') → savePhoto({ albumIdentifier, fileName }) */
-    }
     if (native) {
-      /* ② 待第 2 期：Filesystem.writeFile(CACHE) → Share.share */
+      nativeSave(P, name, mime);
+      return;
     }
     /* ③ iOS 与部分内置浏览器不支持 a[download]，交给系统分享 */
     if (isIOS() && navigator.canShare) {
@@ -856,6 +930,9 @@
   fillAbout();
   show(currentView());
   if (currentView() === 'qr') genPreview();
+
+  var capP = window.Capacitor && window.Capacitor.Plugins;
+  if (capP && capP.Filesystem) cleanShareCache(capP);
 
   /* 移动端被切后台时不走 unload，靠这一条兜底；
      桌面按 F5 时它不触发，所以状态位变更处都当场写 */
