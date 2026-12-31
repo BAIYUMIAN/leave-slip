@@ -16,9 +16,11 @@
   if (P.StatusBar && typeof P.StatusBar.getInfo === 'function') {
     try {
       P.StatusBar.getInfo().then(function (info) {
+        /* info.height 是物理像素，CSS 里要用逻辑像素，除以像素密度再取整 */
         var h = info && info.height;
         if (typeof h === 'number' && h > 0) {
-          root.style.setProperty('--status-bar-h', h + 'px');
+          var px = Math.round(h / (window.devicePixelRatio || 1));
+          root.style.setProperty('--status-bar-h', px + 'px');
         }
       }).catch(function () {});
       if (typeof P.StatusBar.setStyle === 'function') {

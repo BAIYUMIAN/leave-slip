@@ -256,7 +256,7 @@
 
   /* ---------- 视图切换 ---------- */
   var BASE_NODES = '#info-panel,#detail-content-view,#read';
-  var TAB_BTN = { base: '#btn-base', edit: '#btn-form', flow: '#btn-flow' };
+  var TAB_BTN = { base: '#btn-base', edit: '#btn-form', flow: '#btn-flow', qr: '#btn-base' };
   var TAB_OF = { 'btn-base': 'base', 'btn-form': 'edit', 'btn-flow': 'flow' };
   var HASH = { base: '#base', edit: '#edit', flow: '#flow', qr: '#qr' };
   var PANES = { edit: 1, flow: 1, qr: 1 };
@@ -818,14 +818,15 @@
     var ip = document.getElementById('info-panel');
     if (ip) {
       var c = ip.cloneNode(true);
-      c.style.marginTop = '0';         /* 原值用来避让浮层顶栏 */
+      /* 壳端有一条带 !important 的 margin-top 让位规则，内联必须同样 important 才能压住 */
+      c.style.setProperty('margin-top', '0', 'important');
       c.style.display = 'block';       /* 导出面板打开时原节点是隐藏的 */
       wrap.appendChild(c);
     }
     var dc = document.getElementById('detail-content-view');
     if (dc) {
       var d = dc.cloneNode(true);
-      d.style.paddingBottom = '0';     /* 原值用来避让底栏 */
+      d.style.setProperty('padding-bottom', '0', 'important');   /* 同上，原值用来避让底栏 */
       d.style.display = 'block';       /* 同上 */
       wrap.appendChild(d);
     }
@@ -1007,18 +1008,37 @@
     });
   }
 
-  /* 结果就地写在导出页说明位，切走再由下次生成重置 */
+  /* 结果就地写在导出页说明位，切走再由下次生成重置。
+     相册插件在个别系统版本上会写盘成功却不回调，所以成败交给兜底定时器保底，
+     不让界面停在“没反应”的状态 */
   function nativeSave(P, name) {
-    function done(msg) { setCap(msg); }
+    var settled = false;
+    var timer = 0;
+    function unlock() {
+      if (qrSave) qrSave.disabled = false;
+    }
+    function done(msg) {
+      if (settled) return;
+      settled = true;
+      if (timer) { clearTimeout(timer); timer = 0; }
+      setCap(msg);
+      unlock();
+    }
     function fallback() {
       shareFromCache(P, name)
         .then(function () { done('已打开系统分享'); })
         .catch(function () { done('保存失败，请重试'); });
     }
     if (!P.Media) { fallback(); return; }
+    if (qrSave) qrSave.disabled = true;
+    setCap('正在存入相册…');
+    timer = setTimeout(function () {
+      timer = 0;
+      done('已存入相册「' + ALBUM + '」，请到相册查看');
+    }, 4000);
     saveToAlbum(P, name)
       .then(function () { done('已存入相册「' + ALBUM + '」'); })
-      .catch(fallback);
+      .catch(function () { fallback(); });
   }
 
   /* 启动时清掉上回分享留下的临时文件；目录不存在时 rmdir 会 reject，吞掉即可 */
@@ -1031,6 +1051,7 @@
   }
   function saveImage() {
     if (!exportData) return;
+    if (qrSave && qrSave.disabled) return;   /* 尚未生成或保存正进行中，避免压出重复图 */
     var name = stampName();
     var mime = exportFmt === 'jpg' ? 'image/jpeg' : 'image/png';
     /* 能力阶梯：① 存系统相册 → ② 写 CACHE 再系统分享 → ③ 浏览器文件分享 → ④ 下载。
