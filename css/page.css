@@ -4,6 +4,14 @@
 
 /* 第三方组件库作用域内的补充样式 */
 
+/* ===== 壳端：状态栏让位 =====
+   只在 body 带 in-app（由 js/shell.js 在壳里打上）时生效，网页端一条不命中。
+   页面拿不到状态栏高度时变量留空，所有 calc 回落为 0px */
+body.in-app #detail-view{height:auto !important;min-height:100% !important;overflow-y:auto;-webkit-overflow-scrolling:touch}
+body.in-app .weui_navbar{top:var(--status-bar-h,0px)}
+body.in-app #info-panel{margin-top:calc(50px + var(--status-bar-h,0px)) !important}
+body.in-app .view-pane{top:calc(50px + var(--status-bar-h,0px))}
+
 /* ===== 设置 / 预览界面 ===== */
 .view-pane{position:fixed;top:50px;left:0;right:0;bottom:0;z-index:9;display:none;overflow-y:auto;background:#efeff4;padding-bottom:40px;-webkit-overflow-scrolling:touch}
 .view-pane .pane-title{margin:30px 15px 2px;font-size:15px;color:#333;font-weight:bold}
