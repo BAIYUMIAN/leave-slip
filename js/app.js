@@ -641,7 +641,9 @@
     var direct = APK_BASE + ver + '/' + remote.app.apk;
     var host = best ? (/^https?:\/\/([^\/]+)/i.exec(String(best.url)) || [])[1] : '';
     if (!host) return direct;
+    /* GitHub 系主机直连；jsDelivr 是路径模板，拼不出 release 附件，也退回直链 */
     if (host.indexOf('github') >= 0) return direct;
+    if (host.indexOf('jsdelivr') >= 0) return direct;
     return 'https://' + host + '/' + direct;
   }
 
@@ -658,11 +660,19 @@
     if (!raw.length) {
       body.appendChild(updateRow('连接检测', '尚未检测', ''));
     } else {
+      var okCount = 0;
+      for (i = 0; i < raw.length; i++) {
+        if (raw[i].ok) okCount++;
+      }
+      body.appendChild(updateRow('源状态', okCount + ' / ' + raw.length + ' 可用',
+        okCount ? 'is-ok' : 'is-bad'));
       for (i = 0; i < raw.length; i++) {
         r = raw[i];
-        label = window.sourceLabel ? window.sourceLabel(r.url) : String(r.url);
+        label = window.sourceLabel ? window.sourceLabel(r) : String(r.url);
         if (best && r.url === best.url) label = label + ' ★';
-        txt = r.ok ? (Math.round(r.rtt) + ' ms') : (isTimeout(r) ? '超时' : '不通');
+        /* 404 说明线路通了但文件没发布，和连不上要分开说 */
+        txt = r.ok ? (Math.round(r.rtt) + ' ms')
+          : (isTimeout(r) ? '超时' : (r.status === 404 ? '未发布' : '不通'));
         body.appendChild(updateRow(label, txt, r.ok ? 'is-ok' : 'is-bad'));
       }
     }
