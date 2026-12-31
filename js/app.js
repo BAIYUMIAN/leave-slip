@@ -311,6 +311,7 @@
   var uploads = [];                    /* [{name, size, url}] */
   var materialEmpty = false;           /* 勾了「材料留空」：正文里不显示任何材料条目 */
   var emptyBtn = document.getElementById('btn-empty-mat');
+  var pickBtn = document.querySelector('label.set-upload[for="file-input"]');
   var baseList = document.getElementById('file-list');
   var previewList = document.getElementById('attach-preview');
   var defaultItem = baseList ? baseList.querySelector('.attach-item') : null;
@@ -382,6 +383,8 @@
       emptyBtn.textContent = materialEmpty ? '恢复材料' : '材料留空';
       emptyBtn.title = materialEmpty ? '恢复材料区的显示' : '暂时隐去材料区，已选图片不会丢失';
     }
+    /* 留空态下整块材料已经隐去，选择图片入口一并收起，避免选了看不到 */
+    if (pickBtn) pickBtn.style.display = materialEmpty ? 'none' : '';
   }
 
   function flash(msg) {
