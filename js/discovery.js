@@ -159,6 +159,64 @@
     return best;
   }
 
+  /* 与 probeAll 并列：保留失败项，供「连通性与更新」卡逐行展示。
+     probeAll 会丢掉失败项只用来选优，这里一条不少，字段与 probeOne 返回一致 */
+  function probeRaw(list) {
+    var src = list || buildSources();
+    var tasks = [];
+    var i;
+    for (i = 0; i < src.length; i++) {
+      (function (it) {
+        var item = typeof it === 'string' ? { kind: 'A', url: it } : it;
+        tasks.push(probeOne(item).catch(function () {
+          return null;
+        }));
+      })(src[i]);
+    }
+    return Promise.all(tasks).then(function (arr) {
+      var out = [];
+      var maxRate = 0;
+      var j;
+      for (j = 0; j < arr.length; j++) {
+        if (!arr[j]) continue;
+        out.push(arr[j]);
+        if (arr[j].ok && arr[j].rate > maxRate) maxRate = arr[j].rate;
+      }
+      for (j = 0; j < out.length; j++) {
+        out[j].score = out[j].ok ? Math.round(scoreOf(out[j], maxRate) * 1000) / 1000 : -1;
+      }
+      out.sort(function (a, b) {
+        return b.score - a.score;
+      });
+      return out;
+    }, function () {
+      return [];
+    });
+  }
+
+  /* 源显示名：按主机名归类，认不出就退回主机名本身 */
+  var LABELS = [
+    ['gh-proxy.com', 'gh-proxy'],
+    ['xsadwsd.kdns.fr', 'kdns'],
+    ['github.ednovas.xyz', 'ednovas'],
+    ['tvv.tw', 'tvv'],
+    ['ghproxy.imciel.com', 'imciel'],
+    ['fastgit.cc', 'fastgit'],
+    ['api.github.com', 'GitHub API'],
+    [OWNER + '.github.io', 'GitHub Pages']
+  ];
+  function labelOf(url) {
+    var u = String(url || '');
+    var i;
+    for (i = 0; i < LABELS.length; i++) {
+      if (u.indexOf(LABELS[i][0]) >= 0) return LABELS[i][1];
+    }
+    var m = /^https?:\/\/([^\/]+)/i.exec(u);
+    return m ? m[1] : u;
+  }
+
   window.probeAll = probeAll;
+  window.probeRaw = probeRaw;
+  window.sourceLabel = labelOf;
   window.pickBest = pickBest;
 })();

@@ -61,6 +61,13 @@
 .disclaimer-body .ver-row:last-child{border-bottom:0;padding-bottom:2px}
 .disclaimer-body .ver-row .ver-k{flex:0 0 auto;margin-right:12px;color:#888}
 .disclaimer-body .ver-row .ver-v{flex:1;text-align:right;color:#333;word-break:break-all}
+/* 连通性状态只上两色：绿为通，红为不通 */
+.disclaimer-body .ver-v.is-ok{color:#07C160}
+.disclaimer-body .ver-v.is-bad{color:#FA5151}
+/* 连通性与更新卡里的动作按钮 */
+.up-btn{display:block;width:100%;height:38px;margin:12px 0 0;border:1px solid #e5e5e5;background:#fff;border-radius:6px;font-size:14px;color:#333;font-family:inherit;outline:none}
+.up-btn.primary{border-color:#2FA1DB;background:#2FA1DB;color:#fff}
+.up-btn[disabled]{color:#bbb;border-color:#eee;background:#fafafa}
 
 /* ===== 导出图片 ===== */
 .seg{display:flex;flex-wrap:wrap}

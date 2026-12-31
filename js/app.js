@@ -542,13 +542,260 @@
         if (ret && typeof ret.then === 'function') {
           ret.then(function (info) {
             if (info && info.version) {
-              box.insertBefore(verRow('应用版本', info.version), box.firstChild);
+              var vt = info.build ? (info.version + ' (' + info.build + ')') : info.version;
+              box.insertBefore(verRow('应用版本', vt), box.firstChild);
             }
           });
         }
       } catch (e) { /* 拿不到就不显示这一行 */ }
     }
   }
+  /* ---------- 连通性与更新 ---------- */
+  var UPDATE_KEY = 'leave-slip:update:last';
+  var UPDATE_TTL = 24 * 60 * 60 * 1000;   /* 缓存有效期：24 小时，过期不自动重测 */
+  var APK_BASE = 'https://github.com/BAIYUMIAN/leave-slip/releases/download/v';
+
+  /* 带状态色的信息行：绿为通、红为不通，其余沿用默认灰黑 */
+  function updateRow(label, value, cls) {
+    var row = verRow(label, value);
+    if (cls) {
+      var v = row.lastChild;
+      if (v) v.className = 'ver-v ' + cls;
+    }
+    return row;
+  }
+
+  function vnum(v) {
+    var p = String(v === null || v === undefined ? '' : v).split('.');
+    var out = [];
+    var i;
+    for (i = 0; i < p.length; i++) out.push(parseInt(p[i], 10) || 0);
+    return out;
+  }
+  /* 按数字段比较，不能用字符串比：1.0.10 与 1.0.9 在字符串下会判反 */
+  function vgt(a, b) {
+    var x = vnum(a);
+    var y = vnum(b);
+    var n = Math.max(x.length, y.length);
+    var i, p, q;
+    for (i = 0; i < n; i++) {
+      p = x[i] || 0;
+      q = y[i] || 0;
+      if (p !== q) return p > q;
+    }
+    return false;
+  }
+  /* 两侧超时都发生在 3000ms 附近；三套超时文案各不相同，只认耗时 */
+  function isTimeout(r) {
+    return !!(r && !r.ok && r.rtt >= 2900);
+  }
+
+  /* 第四张折叠卡动态建在「关于工具」板块末尾，前三张保持静态不动 */
+  function buildUpdateCard() {
+    var block = document.getElementById('block-about');
+    if (!block) return null;
+    var det = document.getElementById('update-card');
+    if (det) return det;
+    det = document.createElement('details');
+    det.className = 'disclaimer';
+    det.id = 'update-card';
+    var sum = document.createElement('summary');
+    sum.textContent = '连通性与更新';
+    det.appendChild(sum);
+    var body = document.createElement('div');
+    body.className = 'disclaimer-body';
+    body.id = 'update-body';
+    det.appendChild(body);
+    block.appendChild(det);
+    return det;
+  }
+
+  function fetchJson(url) {
+    var C = window.Capacitor;
+    var http = C && C.Plugins && C.Plugins.CapacitorHttp;
+    if (http && typeof http.request === 'function') {
+      return http.request({ url: url, method: 'GET' }).then(function (r) {
+        var d = r && r.data;
+        return typeof d === 'string' ? JSON.parse(d) : d;
+      });
+    }
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  /* 拉版本只用能给出 version.json 的源；GitHub API 只参与连通性检测 */
+  function pickJsonSource(raw) {
+    var i;
+    for (i = 0; i < raw.length; i++) {
+      if (raw[i].ok && String(raw[i].url).indexOf('version.json') >= 0) return raw[i];
+    }
+    return null;
+  }
+
+  /* 镜像站用法是「前缀 + 完整 URL」；首选源本身就是 github 系时走直链 */
+  function apkUrlOf(remote, best) {
+    if (!remote || !remote.app || !remote.app.apk) return '';
+    var ver = remote.app.versionName || '';
+    var direct = APK_BASE + ver + '/' + remote.app.apk;
+    var host = best ? (/^https?:\/\/([^\/]+)/i.exec(String(best.url)) || [])[1] : '';
+    if (!host) return direct;
+    if (host.indexOf('github') >= 0) return direct;
+    return 'https://' + host + '/' + direct;
+  }
+
+  function renderUpdate(st) {
+    var body = document.getElementById('update-body');
+    if (!body) return;
+    body.innerHTML = '';
+    st = st || {};
+    var raw = st.raw || [];
+    var best = st.best || null;
+    var remote = st.remote || null;
+    var i, r, label, txt;
+
+    if (!raw.length) {
+      body.appendChild(updateRow('连接检测', '尚未检测', ''));
+    } else {
+      for (i = 0; i < raw.length; i++) {
+        r = raw[i];
+        label = window.sourceLabel ? window.sourceLabel(r.url) : String(r.url);
+        if (best && r.url === best.url) label = label + ' ★';
+        txt = r.ok ? (Math.round(r.rtt) + ' ms') : (isTimeout(r) ? '超时' : '不通');
+        body.appendChild(updateRow(label, txt, r.ok ? 'is-ok' : 'is-bad'));
+      }
+    }
+
+    if (st.at) {
+      var mins = Math.round((Date.now() - st.at) / 60000);
+      body.appendChild(updateRow('上次检测', mins <= 0 ? '刚刚' : (mins + ' 分钟前'), ''));
+    }
+    if (best) {
+      body.appendChild(updateRow('首选源',
+        window.sourceLabel ? window.sourceLabel(best.url) : String(best.url), ''));
+    }
+
+    var local = (window.BUILD_INFO && window.BUILD_INFO.tool) || '';
+    var newer = false;
+    var upVer = '';
+    if (remote && remote.app && remote.app.versionName) {
+      upVer = remote.app.versionName;
+      var code = remote.app.versionCode;
+      if (vgt(upVer, local)) {
+        newer = true;
+        body.appendChild(updateRow('可更新', upVer + ' (' + code + ')', 'is-ok'));
+      } else {
+        body.appendChild(updateRow('已是最新', upVer + ' (' + code + ')', ''));
+      }
+    }
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'up-btn';
+    btn.id = 'btn-check-update';
+    btn.textContent = '检查更新';
+    body.appendChild(btn);
+
+    if (newer && window.Capacitor && window.Capacitor.Plugins &&
+        window.Capacitor.Plugins.FileOpener) {
+      var dl = document.createElement('button');
+      dl.type = 'button';
+      dl.className = 'up-btn primary';
+      dl.id = 'btn-update-install';
+      dl.textContent = '下载并安装 ' + upVer;
+      body.appendChild(dl);
+    }
+  }
+
+  function readUpdateCache() {
+    try {
+      var s = localStorage.getItem(UPDATE_KEY);
+      if (!s) return null;
+      var o = JSON.parse(s);
+      if (!o || !o.at) return null;
+      if (Date.now() - o.at > UPDATE_TTL) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+  function writeUpdateCache(st) {
+    try { localStorage.setItem(UPDATE_KEY, JSON.stringify(st)); } catch (e) {}
+  }
+
+  function checkUpdate() {
+    var btn = document.getElementById('btn-check-update');
+    if (btn) { btn.disabled = true; btn.textContent = '检测中…'; }
+    var probe = window.probeRaw ? window.probeRaw() : Promise.resolve([]);
+    probe.then(function (raw) {
+      var best = null;
+      var i;
+      for (i = 0; i < raw.length; i++) {
+        if (raw[i].ok) { best = raw[i]; break; }
+      }
+      var st = { at: Date.now(), raw: raw, best: best, remote: null };
+      var js = pickJsonSource(raw);
+      if (!js) { renderUpdate(st); writeUpdateCache(st); return; }
+      return fetchJson(js.url).then(function (j) {
+        st.remote = j;
+        renderUpdate(st);
+        writeUpdateCache(st);
+      }).catch(function () {
+        renderUpdate(st);
+        writeUpdateCache(st);
+      });
+    });
+  }
+
+  /* 下载用 Filesystem，不走 fetch：大文件走 fetch 会把整个 APK 读进内存 */
+  function downloadAndInstall(P, st) {
+    var btn = document.getElementById('btn-update-install');
+    var url = apkUrlOf(st.remote, st.best);
+    if (!url) return;
+    var fname = 'update-' + (st.remote.app.versionName || 'new') + '.apk';
+    if (btn) { btn.disabled = true; btn.textContent = '正在下载…'; }
+    P.Filesystem.downloadFile({
+      url: url,
+      path: 'update/' + fname,
+      directory: 'CACHE',
+      recursive: true,
+      progress: function (p) {
+        if (!btn || !p || !p.contentLength) return;
+        var pc = Math.round((p.bytes * 100) / p.contentLength);
+        btn.textContent = '正在下载 ' + pc + '%';
+      }
+    }).then(function (res) {
+      if (btn) btn.textContent = '正在打开安装器…';
+      return P.FileOpener.open({
+        filePath: res.path,
+        contentType: 'application/vnd.android.package-archive',
+        openWithDefault: true
+      });
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '下载并安装'; }
+    }).catch(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '下载失败，重试'; }
+    });
+  }
+
+  /* 卡片里的按钮是动态生成的，统一用委托，避免重建后监听丢失 */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!t || t.nodeName !== 'BUTTON') return;
+    var wrap = document.getElementById('update-body');
+    if (!wrap || !wrap.contains(t)) return;
+    if (t.id === 'btn-check-update') {
+      ev.preventDefault();
+      if (!t.disabled) checkUpdate();
+    } else if (t.id === 'btn-update-install') {
+      ev.preventDefault();
+      if (!t.disabled) {
+        var P = window.Capacitor && window.Capacitor.Plugins;
+        var cached = readUpdateCache();
+        if (P && cached) downloadAndInstall(P, cached);
+      }
+    }
+  });
+
   /* file:// 下画布不能读取本地图片文件，assets 里的小图走预置数据 */
   function assetData(src) {
     var m = /([^\/\\]+\.(?:png|jpe?g|gif))$/i.exec(src || '');
@@ -933,6 +1180,10 @@
 
   var capP = window.Capacitor && window.Capacitor.Plugins;
   if (capP && capP.Filesystem) cleanShareCache(capP);
+
+  buildUpdateCard();
+  var uc = readUpdateCache();
+  renderUpdate(uc || { at: 0, raw: [], best: null, remote: null });
 
   /* 移动端被切后台时不走 unload，靠这一条兜底；
      桌面按 F5 时它不触发，所以状态位变更处都当场写 */
