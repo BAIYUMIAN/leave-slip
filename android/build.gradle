@@ -3,6 +3,10 @@
 buildscript {
     
     repositories {
+        // 国内镜像优先，官方源兜底；两者内容一致，只是官方源常被链路拖慢
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
         google()
         mavenCentral()
     }
@@ -19,6 +23,10 @@ apply from: "variables.gradle"
 
 allprojects {
     repositories {
+        // 国内镜像优先，官方源兜底；两者内容一致，只是官方源常被链路拖慢
+        maven { url 'https://maven.aliyun.com/repository/google' }
+        maven { url 'https://maven.aliyun.com/repository/central' }
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
         google()
         mavenCentral()
     }
